@@ -7,6 +7,7 @@
 // =============================================================
 const Anthropic = require('@anthropic-ai/sdk')
 const { buildTranscript } = require('./chatExport')
+const { REGIONS, regionOf, regionLabel, PROMPT_NOTE } = require('./regions')
 
 const isConfigured = () => !!process.env.ANTHROPIC_API_KEY
 const MAX_TRANSCRIPT_CHARS = 300_000
@@ -88,11 +89,23 @@ const SCHEMA = {
         required: ['group', 'status_class', 'status_label', 'concern'],
       },
     },
+    regions: {
+      type: 'array',
+      description: 'One entry per sales region that has groups in the GROUP ACTIVITY table: the single most important concern or opportunity in that region this window.',
+      items: {
+        type: 'object', additionalProperties: false,
+        properties: {
+          region: { type: 'string', enum: REGIONS.map((r) => r.key), description: REGIONS.map((r) => `${r.key}=${r.label}`).join('; ') },
+          summary: { type: 'string', description: 'One line, naming the account(s). Use **bold** for the key fact.' },
+        },
+        required: ['region', 'summary'],
+      },
+    },
     actions_fix: { type: 'array', items: { type: 'string' }, description: 'Fix/protect immediately (problems). **bold** the lead phrase.' },
     actions_win: { type: 'array', items: { type: 'string' }, description: 'Win now — convert the opportunities to revenue. **bold** the lead phrase.' },
     actions_structural: { type: 'array', items: { type: 'string' }, description: 'Structural fixes (30–90 days). **bold** the lead phrase.' },
   },
-  required: ['banner', 'kpis', 'escalations', 'escalation_counts', 'opportunities', 'opportunity_counts', 'groups', 'actions_fix', 'actions_win', 'actions_structural'],
+  required: ['banner', 'kpis', 'escalations', 'escalation_counts', 'opportunities', 'opportunity_counts', 'groups', 'regions', 'actions_fix', 'actions_win', 'actions_structural'],
 }
 
 const SYSTEM = `You are an operations + sales analyst for the company. You read captured WhatsApp chats between the company's team and its dealers/customers and produce a categorized management "Customer Chat Review" for leadership.
@@ -106,8 +119,11 @@ Rules:
   2) OPPORTUNITIES — winnable demand (the sales lever), split into 5 categories: bulk/project · deal-at-close · new-collection · onboarding · convert-&-save. Opportunities are INFERENTIAL (an enquiry ≠ a booked order) — flag them as signals to convert, never as confirmed sales.
 - Counts (escalation_counts, opportunity_counts) are ACCOUNTS AFFECTED per category, not message or row counts.
 - For per-group rows: use the EXACT names from the GROUP ACTIVITY table, one row each; pick a status colour reflecting the window.
+- Per-region rows: one line per region present, naming the account(s) behind it.
 - Recommendations in 3 buckets: fix/protect now, win now (convert opportunities), structural (30–90 days).
-- Return your analysis via the required structured schema ONLY.`
+- Return your analysis via the required structured schema ONLY.
+
+${PROMPT_NOTE}`
 
 // groupActivity: [{name, msgs}] from SQL (authoritative counts)
 async function analyze({ ids, days = null, generatedAt = Date.now(), groupActivity = [] } = {}) {
@@ -116,7 +132,7 @@ async function analyze({ ids, days = null, generatedAt = Date.now(), groupActivi
   if (!messages) return { data: null, empty: true }
 
   const activityTable = groupActivity.length
-    ? 'GROUP ACTIVITY (message counts — authoritative, use these exact names):\n' + groupActivity.map((g) => `- ${g.name}: ${g.msgs} messages`).join('\n')
+    ? 'GROUP ACTIVITY (message counts — authoritative, use these exact names):\n' + groupActivity.map((g) => `- ${g.name} [${regionLabel(regionOf(g.name))}]: ${g.msgs} messages`).join('\n')
     : ''
 
   const client = new Anthropic()

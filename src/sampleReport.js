@@ -4,6 +4,34 @@
 //  never touches the database. Mirrors customer-chat-review-2026-08-02.html.
 // =============================================================
 const { renderReport } = require('./reportTemplate')
+const { regionView } = require('./regions')
+
+// Demo region for each sample group (live reports read it from the group-name prefix).
+// Spread across all six regions so every part of the region layout shows.
+const SAMPLE_REGION = {
+  'caliber group': 'hyd', 'decor india, noida': 'hyd', 'kvt furnishings': 'hyd', 'nirmals': 'hyd', 'skd': 'hyd', 'mansaram': 'hyd', 'homestore / orchid': 'hyd',
+  'deep curtains': 'tg', 'ashoka foam': 'tg', 'kapaas': 'tg', 'others (instyle, gallery one, shreenathji, ambey, bombay canvas, kf-home, gagan…)': 'tg',
+  'golden drape vaishali (102128)': 'ap1', 'drapes & spreads': 'ap1', 'colors': 'ap1', 'kejals': 'ap1',
+  'sham emp': 'ap2', 'odds and ends': 'ap2', 'mo designs': 'ap2', 'elementto': 'ap2',
+  'laxmi decor (101272)': 'ap', 'haryana hl (backhand)': 'ap',
+  'ganpati exc': 'ry', 'n.p. parekh inc (mumbai)': 'ry',
+}
+// Group name, or an account line like "Deep Curtains / Caliber" -> region of its first named group.
+function sampleRegion(name) {
+  const n = String(name || '').trim().toLowerCase()
+  if (SAMPLE_REGION[n]) return SAMPLE_REGION[n]
+  const first = n.split(/\s*[/,(]\s*/)[0]
+  const key = Object.keys(SAMPLE_REGION).find((k) => first && (k.startsWith(first) || first.startsWith(k.split(/[ ,(]/)[0])))
+  return key ? SAMPLE_REGION[key] : 'hyd'
+}
+const SAMPLE_REGION_READ = [
+  { region: 'hyd', summary: '**Portal / QR outage** hit Caliber and SKD; Decor India 128 m project and KVT discount waiting to close.' },
+  { region: 'tg', summary: '**Deep Curtains cancelled** main + sheet on no-stock; Ashoka Foam could not punch orders.' },
+  { region: 'ap1', summary: '**Discontinued SKUs** (Colors, Wigan) — offer alternatives; Drapes & Spreads saved by substitution.' },
+  { region: 'ap2', summary: '**Dispatch delays** at Sham Emp ("STILL WAITING") and Odds and Ends; MO Designs 300 m pipeline.' },
+  { region: 'ap', summary: '**Onboarding** — Haryana HL mapped and placed a first PO; Laxmi Decor stock queries serviced.' },
+  { region: 'ry', summary: '**Ganpati 82 + 54 m project** waiting on a 5% discount nod.' },
+]
 
 const groups = [
   { group: 'Caliber Group', msgs: 55, statusCls: 'p-red', statusLabel: 'Portal + stock', concern: '"Unable to punch, portal not working"; 100–110 m stock checks; unconfirmed "available" order (2 days old)' },
@@ -69,6 +97,7 @@ const opportunities = [
 ]
 
 function build() {
+  const rv = regionView({ groups, escalations, opportunities, aiRegions: SAMPLE_REGION_READ, ai: true, regionFor: sampleRegion })
   const data = {
     title: 'Customer Chat Review (SAMPLE)',
     subtitle: 'Sample report for email/format testing · not from live data',
@@ -87,10 +116,11 @@ function build() {
       { tone: 'warn', label: 'Stock missing / discontinued', text: '~12 accounts hit no-stock / discontinued / far ETAs (15-Sept, 24-Aug); some cancelled — lost Diwali-run demand.' },
       { tone: 'good', label: 'Opportunities to win', text: '~17 accounts showing winnable demand — bulk/project orders (128 m, 300 m), deals awaiting a discount nod, 6 new-book price-list requests.' },
     ],
-    groups,
-    escalations,
+    groups: rv.groups,
+    regions: rv.regions,
+    escalations: rv.escalations,
     escalationCounts: [{ category: 'other', count: 13 }, { category: 'stock', count: 12 }, { category: 'dispatch', count: 8 }, { category: 'quality', count: 3 }],
-    opportunities,
+    opportunities: rv.opportunities,
     opportunityCounts: [{ category: 'bulk', count: 6 }, { category: 'convert', count: 5 }, { category: 'newcollection', count: 4 }, { category: 'onboarding', count: 4 }, { category: 'deal', count: 3 }],
     actionsFix: [
       '**Restore portal / QR / mapping** — ~12 accounts couldn\'t punch or price. Biggest lost-order risk into Diwali.',

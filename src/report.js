@@ -7,6 +7,7 @@
 const store = require('./store')
 const aiReport = require('./aiReport')
 const { renderReport } = require('./reportTemplate')
+const { regionView } = require('./regions')
 
 const IN = (opts) => (ms) => (ms ? new Date(Number(ms)).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', ...opts }) : '—')
 const fmtDateTime = IN({ day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -68,10 +69,14 @@ async function generateReport({ ids, days = null, ai = false, generatedAt = Date
   const aiOk = !!aidata
 
   const aiByName = new Map((aidata?.groups || []).map((g) => [norm(g.group), g]))
-  const groups = groupActivity.map((g) => {
-    const a = aiByName.get(norm(g.name))
-    return { group: g.name, msgs: g.msgs, statusCls: a?.status_class, statusLabel: a?.status_label, concern: a?.concern }
+  const rv = regionView({
+    groups: groupActivity.map((g) => {
+      const a = aiByName.get(norm(g.name))
+      return { group: g.name, msgs: g.msgs, is_group: g.is_group, statusCls: a?.status_class, statusLabel: a?.status_label, concern: a?.concern }
+    }),
+    escalations: aidata?.escalations, opportunities: aidata?.opportunities, aiRegions: aidata?.regions, ai: aiOk,
   })
+  const groups = rv.groups
 
   const data = {
     title,
@@ -80,6 +85,7 @@ async function generateReport({ ids, days = null, ai = false, generatedAt = Date
     windowShort,
     kpis: baseKpis,
     groups,
+    regions: rv.regions,
     ai: aiOk,
     footerNote: footerBase(windowShort),
   }
@@ -87,9 +93,9 @@ async function generateReport({ ids, days = null, ai = false, generatedAt = Date
   if (aiOk) {
     data.banner = aidata.banner
     data.kpis = [...baseKpis, ...(aidata.kpis || []).map((k) => ({ value: k.value, label: k.label, cls: k.tone }))]
-    data.escalations = aidata.escalations
+    data.escalations = rv.escalations
     data.escalationCounts = aidata.escalation_counts
-    data.opportunities = aidata.opportunities
+    data.opportunities = rv.opportunities
     data.opportunityCounts = aidata.opportunity_counts
     data.actionsFix = aidata.actions_fix
     data.actionsWin = aidata.actions_win

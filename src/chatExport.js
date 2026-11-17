@@ -5,6 +5,7 @@
 //  NO session/mobile name.
 // =============================================================
 const store = require('./store')
+const { regionOf, regionLabel } = require('./regions')
 
 const IST = (ms) => new Date(Number(ms)).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })
 const who = (m) => (m.from_me ? "ME (team)" : (m.sender_name || 'dealer'))
@@ -28,7 +29,8 @@ async function buildTranscript({ ids, days = null, cap = 0, generatedAt = Date.n
 
   let text = '', truncated = false
   for (const [chat, msgs] of byChat) {
-    const block = `\n\n### ${chat}  (${msgs[0].is_group ? 'Group' : 'Direct'}) — ${msgs.length} messages\n` + msgs.map(fmt).join('\n') + '\n'
+    const kind = msgs[0].is_group ? `Group · Region: ${regionLabel(regionOf(chat))}` : 'Direct'
+    const block = `\n\n### ${chat}  (${kind}) — ${msgs.length} messages\n` + msgs.map(fmt).join('\n') + '\n'
     if (cap && text.length + block.length > cap) { truncated = true; break }
     text += block
   }

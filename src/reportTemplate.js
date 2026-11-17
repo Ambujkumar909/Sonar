@@ -134,6 +134,22 @@ table.rt{width:100%;border-collapse:collapse;font-size:14px}
 .rbox ol{padding-left:20px;font-size:14px;color:${T.ink2}}
 .rbox li{margin:0 0 12px;padding-left:2px;line-height:1.5}
 
+/* regions at a glance — one card per sales region, coloured rail = region identity */
+.rgs{display:-ms-flexbox;display:flex;-ms-flex-wrap:wrap;flex-wrap:wrap;margin:8px -8px 0}
+.rgc{width:33.333%;padding:0 8px 16px}
+.rg{height:100%;background:${T.well};border-top:4px solid;padding:16px 16px 18px}
+.rg .rn{font-size:15px;font-weight:600;line-height:1.3;color:${T.ink}}
+.rg .rv{font-family:${T.display};font-size:30px;line-height:1.1;font-weight:300;letter-spacing:-.4px;color:${T.ink};margin-top:10px}
+.rg .rv span{font-family:${T.sans};font-size:13px;font-weight:400;letter-spacing:0;color:${T.muted};margin-left:6px}
+.rg .rgm{font-size:13px;color:${T.muted};margin-top:2px}
+.rg .share{background:${T.line};height:8px;border-radius:4px;margin-top:12px}
+.rg .share div{height:8px;border-radius:4px;min-width:3px}
+.rg .rgp{margin-top:12px}
+.rg .rgp .pill{margin:0 6px 6px 0}
+.rg .rgs1{font-size:13.5px;line-height:1.5;color:${T.ink2};margin-top:6px}
+.rgt{display:block;font-size:12.5px;font-weight:500;line-height:1.4;margin-top:4px}
+.rdot{display:inline-block;width:8px;height:8px;border-radius:4px;margin-right:6px;vertical-align:1px}
+
 .foot{border-top:1px solid ${T.line};padding-top:20px;font-size:12.5px;line-height:1.6;color:${T.muted};max-width:900px}
 ${toneCss}
 .k-none{border-top-color:${TONE.teal.mast}}
@@ -162,6 +178,8 @@ ${toneCss}
   .sec h2{font-size:17.5px}
   .bars .bl{width:44%;font-size:12.5px}.axis{padding-left:44%}
   /* tables stack into per-row cards: name + pill on one line, text underneath */
+  .rgc{width:50%}
+  .rg .rv{font-size:26px}
   .rt thead{display:none}
   .rt,.rt tbody{display:block;width:100%}
   .rt tr{display:-ms-flexbox;display:flex;-ms-flex-wrap:wrap;flex-wrap:wrap;-ms-flex-align:center;align-items:center;padding:12px 0;border-bottom:1px solid ${T.lineSoft}}
@@ -200,9 +218,9 @@ function buildBody(d) {
   const hasAI = !!d.ai
 
   // ---- chart datasets ----
-  const topGroups = groups.slice(0, 15)
+  const topGroups = [...groups].sort((a, b) => b.msgs - a.msgs).slice(0, 15)
   const byAcct = topGroups.length
-    ? barChart(topGroups.map((g) => ({ label: g.group, value: g.msgs, color: pillColor(g.statusCls) })), 'Messages' + (d.windowShort ? ' (' + d.windowShort + ')' : ''))
+    ? barChart(topGroups.map((g) => ({ label: g.group, value: g.msgs, color: g.regionColor || pillColor(g.statusCls) })), 'Messages' + (d.windowShort ? ' (' + d.windowShort + ')' : ''))
     : null
   let escChart = null
   if (hasAI && (d.escalationCounts || []).length) {
@@ -238,11 +256,35 @@ function buildBody(d) {
     h += `<div class="ainote"><b>This is the free metrics view.</b> Click <b>✨ Generate AI report</b> for the full analysis — escalations by category, opportunities to win, and recommendations.</div>`
   }
 
+  // ---- Regions at a glance ----
+  const regions = d.regions || []
+  if (regions.length) {
+    const total = regions.reduce((n, r) => n + r.msgs, 0) || 1
+    const cards = regions.map((r) => {
+      const pct = Math.round((r.msgs / total) * 100)
+      const pills = hasAI
+        ? `<div class="rgp">${pill(r.escalations ? 'red' : 'grey', `${r.escalations} escalation${r.escalations === 1 ? '' : 's'}`)}${pill(r.opportunities ? 'green' : 'grey', `${r.opportunities} opportunit${r.opportunities === 1 ? 'y' : 'ies'}`)}</div>`
+        : ''
+      return `<div class="rgc"><div class="rg" style="border-top-color:${esc(r.color)}">
+        <div class="rn"><span class="rdot" style="background:${esc(r.color)}"></span>${esc(r.label)}</div>
+        <div class="rv">${esc(r.msgs.toLocaleString('en-IN'))}<span>messages</span></div>
+        <div class="rgm">${pct}% of all messages · ${r.groups} group${r.groups === 1 ? '' : 's'}</div>
+        <div class="share"><div style="width:${Math.max(1, pct)}%;background:${esc(r.color)}"></div></div>
+        ${pills}${r.summary ? `<div class="rgs1">${md(r.summary)}</div>` : ''}
+      </div></div>`
+    }).join('')
+    h += `<section class="sec">
+    <h2>Regions at a Glance</h2>
+    <p class="note">Message volume per sales region, with ${hasAI ? 'escalations and opportunities (accounts) and the key read for each region' : 'its share of all messages'}. Region comes from the group-name prefix (AP1, AP2, AP, RY, TG; everything else is Hyderabad).</p>
+    <div class="rgs">${cards}</div>
+  </section>`
+  }
+
   // ---- Activity by Account + Escalations by Category ----
   h += `<div class="row">
   <section class="col ${escChart ? 'w8' : 'w12'}"><div class="sec">
     <h2>Activity by Account (messages${d.windowShort ? ', ' + esc(d.windowShort) : ''})</h2>
-    <p class="note">${esc(d.byAccountNote || 'Message volume per monitored group this window.')}</p>
+    <p class="note">${esc(d.byAccountNote || 'Top 15 groups by message volume this window.')}${(d.regions || []).length ? ' Bar colour = region (see Regions at a Glance).' : ''}</p>
     ${byAcct || '<div class="nodata">No data.</div>'}
   </div></section>`
   if (escChart) {
@@ -264,7 +306,7 @@ function buildBody(d) {
       const rows = escRows.filter((e) => e.category === cat.key)
       if (!rows.length) continue
       body += `<tr class="catrow"><td colspan="3" class="r-${cat.tone}">${esc(cat.title)}</td></tr>`
-      body += rows.map((e) => `<tr><td class="pc">${pill(sevTone(e.severity), e.severity)}</td><td class="acc">${esc(e.account)}</td><td class="tx">${md(e.issue)}</td></tr>`).join('')
+      body += rows.map((e) => `<tr><td class="pc">${pill(sevTone(e.severity), e.severity)}</td><td class="acc">${esc(e.account)}${(e.regionLabel ? `<span class="rgt"><span class="rdot" style="background:${esc(e.regionColor)}"></span>${esc(e.regionLabel)}</span>` : '')}</td><td class="tx">${md(e.issue)}</td></tr>`).join('')
     }
     h += `<section class="sec">
     <h2>Key Escalations / Open Items — by Category</h2>
@@ -283,7 +325,7 @@ function buildBody(d) {
       const rows = oppRows.filter((o) => o.category === cat.key)
       if (!rows.length) continue
       body += `<tr class="catrow"><td colspan="3" class="r-green">${esc(cat.title)}</td></tr>`
-      body += rows.map((o) => `<tr><td class="pc">${pill('green', o.value)}</td><td class="acc">${esc(o.account)}</td><td class="tx">${md(o.signal)}</td></tr>`).join('')
+      body += rows.map((o) => `<tr><td class="pc">${pill('green', o.value)}</td><td class="acc">${esc(o.account)}${(o.regionLabel ? `<span class="rgt"><span class="rdot" style="background:${esc(o.regionColor)}"></span>${esc(o.regionLabel)}</span>` : '')}</td><td class="tx">${md(o.signal)}</td></tr>`).join('')
     }
     h += `<div class="row">
   <section class="col ${oppChart ? 'w8' : 'w12'}"><div class="sec">
@@ -304,11 +346,17 @@ function buildBody(d) {
   // ---- All Groups table ----
   if (groups.length) {
     h += `<section class="sec">
-    <h2>All Groups — Status &amp; Key Concern${d.windowShort ? ' (' + esc(d.windowShort) + ')' : ''}</h2>
+    <h2>All Groups by Region — Status &amp; Key Concern${d.windowShort ? ' (' + esc(d.windowShort) + ')' : ''}</h2>
     <div class="tw"><table class="rt"><thead><tr><th>Group</th><th style="width:70px">Msgs</th><th style="width:190px">Status</th><th>Key concern / opportunity this window</th></tr></thead>
-    <tbody>${groups.map((g) => {
+    <tbody>${groups.map((g, i) => {
       const tone = PILL_TONE[g.statusCls] || 'grey'
-      return `<tr><td class="nm">${esc(g.group)}</td><td class="msgs">${esc(String(g.msgs))}</td><td class="pc">${pill(tone, g.statusLabel || 'Active')}</td><td class="tx">${g.concern ? md(g.concern) : '—'}</td></tr>`
+      let head = ''
+      if (g.regionLabel && (i === 0 || groups[i - 1].region !== g.region)) {
+        const same = groups.filter((x) => x.region === g.region)
+        const n = same.reduce((t, x) => t + x.msgs, 0)
+        head = `<tr class="catrow"><td colspan="4" style="border-left-color:${esc(g.regionColor)}">${esc(g.regionLabel)} · ${same.length} ${g.region === 'direct' ? 'chat' : 'group'}${same.length === 1 ? '' : 's'} · ${n.toLocaleString('en-IN')} messages</td></tr>`
+      }
+      return head + `<tr><td class="nm">${esc(g.group)}</td><td class="msgs">${esc(String(g.msgs))}</td><td class="pc">${pill(tone, g.statusLabel || 'Active')}</td><td class="tx">${g.concern ? md(g.concern) : '—'}</td></tr>`
     }).join('')}</tbody></table></div>
   </section>`
   }
