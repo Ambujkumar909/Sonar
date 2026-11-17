@@ -277,7 +277,13 @@ app.get('/api/report/chats', wrap(async (req, res) => {
 app.post('/api/reports', auth.requireUserAdmin, wrap(async (req, res) => {
   const ids = await idsFor(req)
   const days = reportDays(req.query.days)
-  const { html, stats } = await report.generateReport({ ids, days, ai: true })
+  let html, stats
+  try {
+    ({ html, stats } = await report.generateReport({ ids, days, ai: true }))
+  } catch (e) {
+    console.error('[report] AI report failed:', e?.message || e) // details stay in the server log
+    return bad(res, 'Could not generate the report right now. Please try again in a few minutes.', 502)
+  }
   const id = await store.saveReport({ created_by: req.user.username, window_days: days || 0, msg_count: stats.messages, chat_count: stats.chats, html })
   auth.audit(req, 'report.ai.generate', String(id))
   ok(res, { id })

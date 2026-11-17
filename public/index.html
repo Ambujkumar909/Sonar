@@ -127,7 +127,7 @@
             <button class="btn primary" id="reportAi" style="display:none">Generate AI report</button>
           </div>
         </div>
-        <p style="margin:12px 0 0;font-size:14px;line-height:1.6;color:var(--ink-soft);max-width:860px"><b>View metrics</b> is free and live. <b>Download chat data</b> saves the raw chat transcripts for the selected window (for offline analysis in Claude Code, no API cost). <b>Generate AI report</b> confirms first, runs the Claude analysis once, and saves it under <b>Saved AI reports</b> below, where you can open or download it without regenerating. <span id="reportStatus" style="color:var(--warn);font-weight:600"></span></p>
+        <p style="margin:12px 0 0;font-size:14px;line-height:1.6;color:var(--ink-soft);max-width:860px"><b>View metrics</b> shows live activity for the selected window. <b>Download chat data</b> saves the chat transcripts for that window. <b>Generate AI report</b> creates the full analysis and saves it under <b>Saved AI reports</b> below, where you can open or download it any time. <span id="reportStatus" style="color:var(--warn);font-weight:600"></span></p>
       </div>
       <div class="card admin-only" id="savedReportsCard" style="margin-bottom:18px">
         <h2>Saved AI reports</h2>
@@ -253,7 +253,13 @@
         </div>
         <p style="margin-top:12px;font-size:14px;line-height:1.6;color:var(--ink-soft)">Tip: pick a <b>group</b> from the dropdown above (click <b>Fetch groups</b> after the session is linked) instead of typing it. For a phone number, type the country code + number as <b>digits only</b>, e.g. <b>919812345678</b> (no <b>+</b>, spaces, or symbols).</p>
       </div>
-      <div class="card tablewrap"><table id="watchTable"></table></div>
+      <div class="card watch-card">
+        <div class="watch-head">
+          <h2>Monitored <span class="watch-count" id="watchCount"></span></h2>
+          <div class="chat-search watch-search"><svg class="i" aria-hidden="true"><use href="#i-search"></use></svg><input id="watchFilter" placeholder="Search groups or numbers…" autocomplete="off" /></div>
+        </div>
+        <div class="tablewrap"><table id="watchTable"></table></div>
+      </div>
     </section>
 
     <!-- KEYWORDS -->

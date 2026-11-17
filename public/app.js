@@ -248,7 +248,7 @@ async function renderReports() {
   if (aiBtn) {
     aiBtn.style.display = admin ? '' : 'none'
     aiBtn.onclick = async () => {
-      if (!confirm('Generate an AI report now?\n\nThis calls the Claude API and incurs cost. The result is saved under "Saved AI reports" below, where you can open or download it anytime without regenerating.')) return
+      if (!confirm('Generate an AI report for the selected window?\n\nIt takes about a minute. The report is saved under "Saved AI reports" below, where you can open or download it any time.')) return
       status.dataset.busy = '1'; status.textContent = 'Generating AI report… this can take up to a minute.'; aiBtn.disabled = true
       try {
         const r = await post('/reports?days=' + encodeURIComponent(daysSel.value || 'all'), {})
@@ -588,7 +588,9 @@ function drawWatchTable(watch, nameById, sizeMap) {
   }
   const memCell = (w) => { const v = memVal(w); return v != null ? v : '—' }
   const s = state.watchSort
-  const rows = watch.slice()
+  const q = String(state.watchFilter || '').trim().toLowerCase()
+  const rows = q ? watch.filter((w) => String(w.value || '').toLowerCase().includes(q) || String(nameById[w.session_id] || '').toLowerCase().includes(q)) : watch.slice()
+  $('#watchCount').textContent = q ? `${rows.length} of ${watch.length}` : String(watch.length)
   if (s && s.key === 'value') {
     rows.sort((a, b) => s.dir * String(a.value || '').localeCompare(String(b.value || ''), undefined, { sensitivity: 'base' }))
   } else if (s && s.key === 'members') {
@@ -602,12 +604,18 @@ function drawWatchTable(watch, nameById, sizeMap) {
   }
   const ind = (key) => (s && s.key === key) ? (s.dir > 0 ? ' ▲' : ' ▼') : ''
   $('#watchTable').innerHTML =
-    `<thead><tr><th>Session</th><th>Type</th>`
+    `<thead><tr><th class="th-sess">Session</th><th class="th-kind">Type</th>`
     + `<th class="th-sort" data-act="sortwatch" data-key="value">Value${ind('value')}</th>`
     + `<th class="th-sort" data-act="sortwatch" data-key="members">Members${ind('members')}</th>`
-    + `<th></th></tr></thead><tbody>${
-    rows.length ? rows.map(w => `<tr><td>${esc(nameById[w.session_id] || w.session_id)}</td><td>${w.kind}</td><td><b>${esc(w.value)}</b></td><td>${memCell(w)}</td><td><button class="btn danger" data-act="delwatch" data-id="${w.id}">Remove</button></td></tr>`).join('')
-    : '<tr><td colspan="5"><div class="empty">Nothing is being monitored yet — nothing is logged until you add a group name or number.</div></td></tr>'}</tbody>`
+    + `<th class="th-act"></th></tr></thead><tbody>${
+    rows.length ? rows.map(w => `<tr><td class="w-sess">${esc(nameById[w.session_id] || w.session_id)}</td><td class="w-kind">${w.kind}</td><td class="w-val"><b>${esc(w.value)}</b></td><td class="w-mem" data-n="${memVal(w) != null ? 1 : 0}">${memCell(w)}</td><td class="w-act"><button class="btn danger" data-act="delwatch" data-id="${w.id}">Remove</button></td></tr>`).join('')
+    : `<tr><td colspan="5"><div class="empty">${q ? 'No monitored group or number matches your search.' : 'Nothing is being monitored yet — nothing is logged until you add a group name or number.'}</div></td></tr>`}</tbody>`
+}
+// Live filter for the monitored list (no refetch — redraws from the cached rows).
+$('#watchFilter').oninput = (e) => {
+  state.watchFilter = e.target.value
+  const r = state.watchRender
+  if (r) drawWatchTable(r.watch, r.nameById, r.sizeMap)
 }
 async function renderWatchlist() {
   fillSessionSelect($('#watchSession'))
