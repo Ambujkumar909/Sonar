@@ -57,6 +57,13 @@ function extractText(message) {
   )
 }
 
+// The contextInfo of whichever message type carries it (text, caption, …).
+function contextOf(message) {
+  for (const v of Object.values(message || {})) if (v && typeof v === 'object' && v.contextInfo) return v.contextInfo
+  return null
+}
+const userOf = (jid) => String(jid || '').split('@')[0].split(':')[0]
+
 function hasMedia(message) {
   return !!(message?.imageMessage || message?.videoMessage ||
     message?.audioMessage || message?.documentMessage || message?.stickerMessage)
@@ -367,6 +374,7 @@ class SessionManager {
     try {
       const meta = await s.sock.groupMetadata(jid)
       s.groupCache.set(jid, meta.subject)
+      this.learnLids(id, meta.participants)
       store.upsertGroup({
         session_id: id, jid, subject: meta.subject,
         description: meta.desc || '', owner: meta.owner || '',
@@ -379,6 +387,35 @@ class SessionManager {
     }
   }
 
+  // Group members can carry both a privacy id (@lid) and a phone number: keep the pair.
+  learnLids(id, participants) {
+    for (const p of participants || []) {
+      const lid = [p.id, p.lid].find((j) => String(j || '').endsWith('@lid'))
+      const pn = [p.phoneNumber, p.id].find((j) => String(j || '').endsWith('@s.whatsapp.net'))
+      if (lid && pn) store.setLid(id, userOf(lid), userOf(pn))
+    }
+  }
+
+  // Phone number behind a privacy id (LID), or null if WhatsApp hasn't revealed it.
+  async phoneForLid(id, lidUser) {
+    const s = this.sessions.get(id)
+    try {
+      const pn = await s?.sock?.signalRepository?.lidMapping?.getPNForLID(lidUser + '@lid')
+      if (pn) return userOf(pn)
+    } catch {}
+    return store.getLid(id, lidUser)
+  }
+
+  // WhatsApp sends "@mentions" as privacy ids ("@243812509167705"); show the phone number instead.
+  async resolveMentions(id, text) {
+    if (!text || !/@\d{6,}/.test(text)) return text
+    const found = new Map()
+    for (const [, d] of text.matchAll(/@(\d{6,})/g)) {
+      if (!found.has(d)) found.set(d, await this.phoneForLid(id, d)) // a real phone number has no mapping, so it stays as typed
+    }
+    return text.replace(/@(\d{6,})/g, (m, d) => (found.get(d) ? '@' + found.get(d) : m))
+  }
+
   // Live-fetch every group the linked account participates in (read-only query —
   // queries group metadata, never sends a message/receipt). Used by the
   // Watchlist "pick a group" dropdown so users don't have to type exact names.
@@ -388,6 +425,7 @@ class SessionManager {
       const e = new Error('Session not connected'); e.code = 'NOT_CONNECTED'; throw e
     }
     const map = await s.sock.groupFetchAllParticipating()
+    for (const g of Object.values(map || {})) this.learnLids(id, g.participants)
     const groups = Object.values(map || {}).map((g) => ({
       jid: g.id,
       subject: g.subject || g.id.split('@')[0],
@@ -469,11 +507,12 @@ class SessionManager {
         fileBase = label // file is "<number>.txt" (groups keep their subject name)
       }
 
-      const text = extractText(msg.message)
+      const text = await this.resolveMentions(id, extractText(msg.message))
       const type2 = extractType(msg.message)
       const tsSec = Number(msg.messageTimestamp) || nowSec()
       const sender = msg.key.fromMe ? 'ME' : (msg.pushName || msg.key.participant?.split('@')[0] || chatName || 'unknown')
-      const quoted = extractText(msg.message?.extendedTextMessage?.contextInfo?.quotedMessage)
+      const quotedMsg = contextOf(msg.message)?.quotedMessage
+      const quoted = await this.resolveMentions(id, extractText(quotedMsg))
 
       // persist to DB
       const row = {
@@ -563,6 +602,7 @@ class SessionManager {
       if (!s?.sock || !update?.id) return
       const meta = await s.sock.groupMetadata(update.id)
       if (!meta) return
+      this.learnLids(id, meta.participants)
       store.upsertGroup({
         session_id: id, jid: update.id, subject: meta.subject || '',
         description: meta.desc || '', owner: meta.owner || '',
