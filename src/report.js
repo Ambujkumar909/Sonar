@@ -8,6 +8,7 @@ const store = require('./store')
 const aiReport = require('./aiReport')
 const { renderReport } = require('./reportTemplate')
 const { regionView } = require('./regions')
+const orders = require('./orders')
 
 const IN = (opts) => (ms) => (ms ? new Date(Number(ms)).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', ...opts }) : '—')
 const fmtDateTime = IN({ day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -40,7 +41,7 @@ async function generateReport({ ids, days = null, ai = false, generatedAt = Date
   if (totalMsgs === 0) {
     return {
       html: renderReport({ title, subtitle: `Source: Sonar WhatsApp capture · generated ${genOn}`, tagLine: `Window: ${daysLabel} · no messages captured yet`,
-        kpis: [{ value: '0', label: 'Groups' }, { value: '0', label: 'Messages' }, { value: '0', label: 'POs / Orders ref.', cls: 'green' }], groups: [], ai: false, footerNote: footerBase(daysLabel) }),
+        kpis: [{ value: '0', label: 'Groups' }, { value: '0', label: 'Messages' }, { value: '0', label: 'Orders processed', cls: 'green' }], groups: [], ai: false, footerNote: footerBase(daysLabel) }),
       stats: { messages: 0, chats: 0 },
     }
   }
@@ -49,16 +50,13 @@ async function generateReport({ ids, days = null, ai = false, generatedAt = Date
   const groupActivity = ga.map((r) => ({ name: r.name, msgs: r.msgs, is_group: !!r.is_group }))
   const groupCount = groupActivity.filter((g) => g.is_group).length || groupActivity.length
 
-  let poCount = 0
-  try {
-    const poFilt = filt ? filt + " AND text ~ '\\d{6}'" : " WHERE text ~ '\\d{6}'"
-    poCount = (await q(`SELECT COUNT(DISTINCT tok)::int n FROM (SELECT (regexp_matches(text, '(\\d{6})', 'g'))[1] tok FROM messages${poFilt}) s`, p)).rows[0]?.n || 0
-  } catch { poCount = 0 }
+  // Processed orders: order numbers posted in chat (see src/orders.js), not AI.
+  const ov = orders.orderView(await orders.processedOrders({ ids, days, generatedAt }))
 
   const baseKpis = [
     { value: String(groupCount), label: 'Groups (active)' },
     { value: '~' + totalMsgs.toLocaleString('en-IN'), label: `Messages (${msgWindow})` },
-    { value: (poCount || 0) + '+', label: 'POs / Orders ref.', cls: 'green' },
+    { value: ov.total.toLocaleString('en-IN'), label: 'Orders processed', cls: 'green' },
   ]
 
   let aidata = null
@@ -81,11 +79,12 @@ async function generateReport({ ids, days = null, ai = false, generatedAt = Date
   const data = {
     title,
     subtitle: `Source: WhatsApp capture · ${groupCount} group${groupCount !== 1 ? 's' : ''} · generated ${genOn}`,
-    tagLine: `Window: ${windowShort}  |  ${groupCount} groups  |  ~${totalMsgs.toLocaleString('en-IN')} messages  |  ${poCount}+ POs/orders`,
+    tagLine: `Window: ${windowShort}  |  ${groupCount} groups  |  ~${totalMsgs.toLocaleString('en-IN')} messages  |  ${ov.total.toLocaleString('en-IN')} orders processed`,
     windowShort,
     kpis: baseKpis,
     groups,
     regions: rv.regions,
+    orders: ov,
     ai: aiOk,
     footerNote: footerBase(windowShort),
   }

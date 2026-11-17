@@ -5,6 +5,30 @@
 // =============================================================
 const { renderReport } = require('./reportTemplate')
 const { regionView } = require('./regions')
+const { orderView } = require('./orders')
+
+// Demo processed orders (fixed, 31 Jul – 02 Aug 2026 IST). Live reports read them from
+// order numbers posted in chat, e.g. "WS/DSO/26-27/14219 done".
+const SAMPLE_ORDERS = (() => {
+  const plan = [ // [day, "HH:MM" IST, account, series]
+    ['2026-07-31', '10:42', 'Decor India, Noida', 'WS'], ['2026-07-31', '11:15', 'Mansaram', 'WS'], ['2026-07-31', '12:08', 'Laxmi Decor (101272)', 'DS'],
+    ['2026-07-31', '12:51', 'Caliber Group', 'WS'], ['2026-07-31', '14:20', 'Haryana HL (backhand)', 'ND'], ['2026-07-31', '15:02', 'Kejals', 'DS'],
+    ['2026-07-31', '16:37', 'Decor India, Noida', 'WS'], ['2026-07-31', '18:10', 'Ganpati Exc', 'ND'],
+    ['2026-08-01', '09:48', 'N.P. Parekh Inc (Mumbai)', 'ND'], ['2026-08-01', '10:31', 'Drapes & Spreads', 'DS'], ['2026-08-01', '11:05', 'KVT Furnishings', 'WS'],
+    ['2026-08-01', '11:46', 'Mansaram', 'WS'], ['2026-08-01', '12:22', 'Colors', 'DS'], ['2026-08-01', '12:58', 'Ashoka Foam', 'WS'],
+    ['2026-08-01', '13:34', 'Drapes & Spreads', 'DS'], ['2026-08-01', '14:12', 'Kapaas', 'WS'], ['2026-08-01', '14:49', 'Odds and Ends', 'ND'],
+    ['2026-08-01', '15:27', 'Decor India, Noida', 'WS'], ['2026-08-01', '16:03', 'MO Designs', 'DS'], ['2026-08-01', '17:18', 'HomeStore / Orchid', 'WS'],
+    ['2026-08-01', '19:40', 'Laxmi Decor (101272)', 'DS'],
+    ['2026-08-02', '10:09', 'Caliber Group', 'WS'], ['2026-08-02', '10:55', 'Kejals', 'DS'], ['2026-08-02', '11:38', 'ELEMENTTO', 'ND'],
+    ['2026-08-02', '12:14', 'Drapes & Spreads', 'DS'], ['2026-08-02', '13:02', 'Mansaram', 'WS'], ['2026-08-02', '14:26', 'Haryana HL (backhand)', 'ND'],
+    ['2026-08-02', '15:44', 'Ganpati Exc', 'ND'],
+  ]
+  const next = { WS: 14219, DS: 4104, ND: 5160 }, desk = { WS: 'Wholesale desk', DS: 'Distributor desk', ND: 'Distributor desk' }
+  return plan.map(([day, t, account, series]) => ({
+    id: `${series}/DSO/26-27/${next[series]++}`, series, account, postedBy: desk[series],
+    ts: Date.parse(`${day}T${t}:00+05:30`),
+  }))
+})()
 
 // Demo region for each sample group (live reports read it from the group-name prefix).
 // Spread across all six regions so every part of the region layout shows.
@@ -101,12 +125,12 @@ function build() {
   const data = {
     title: 'Customer Chat Review (SAMPLE)',
     subtitle: 'Sample report for email/format testing · not from live data',
-    tagLine: 'Window: 31-Jul-2026 → 02-Aug-2026  |  38 groups  |  ~554 messages  |  45+ POs/orders',
+    tagLine: 'Window: 31-Jul-2026 → 02-Aug-2026  |  38 groups  |  ~554 messages  |  28 orders processed',
     windowShort: 'SAMPLE',
     kpis: [
       { value: '38', label: 'Groups (active)' },
       { value: '~554', label: 'Messages (1d)' },
-      { value: '45+', label: 'POs / Orders ref.', cls: 'green' },
+      { value: '28', label: 'Orders processed', cls: 'green' },
       { value: '12', label: 'Portal/QR/mapping outage', cls: 'red' },
       { value: '12', label: 'Stock-out / discontinued', cls: 'amber' },
       { value: '17', label: 'Opportunities to win', cls: 'green' },
@@ -118,6 +142,7 @@ function build() {
     ],
     groups: rv.groups,
     regions: rv.regions,
+    orders: orderView(SAMPLE_ORDERS),
     escalations: rv.escalations,
     escalationCounts: [{ category: 'other', count: 13 }, { category: 'stock', count: 12 }, { category: 'dispatch', count: 8 }, { category: 'quality', count: 3 }],
     opportunities: rv.opportunities,

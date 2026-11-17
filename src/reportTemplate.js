@@ -22,6 +22,7 @@ const T = {
   page: '#e8ecee', sheet: '#fcfdfd', line: '#e3e7ea', lineSoft: '#edf0f2', well: '#f5f7f8',
   ink: '#14202a', ink2: '#3d4a55', muted: '#66727d', faint: '#8d97a0',
   accent: '#0f7a84',
+  ordMast: '#0d3324', ordSoft: '#a7c9b8', ordLine: '#2a5443',
   sans: `"Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif`,
   display: `"Segoe UI Variable Display","Segoe UI",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif`,
 }
@@ -150,6 +151,36 @@ table.rt{width:100%;border-collapse:collapse;font-size:14px}
 .rgt{display:block;font-size:12.5px;font-weight:500;line-height:1.4;margin-top:4px}
 .rdot{display:inline-block;width:8px;height:8px;border-radius:4px;margin-right:6px;vertical-align:1px}
 
+/* orders processed — the showcase: a deep-green summary panel, charts, then every order */
+.oh{background:${T.ordMast};color:#f2faf6;padding:28px 28px 24px;margin-top:16px;display:-ms-flexbox;display:flex;-ms-flex-wrap:wrap;flex-wrap:wrap;-ms-flex-align:center;align-items:center}
+.oh .ohl{width:34%;padding-right:24px}
+.oh .eyb{font-size:13px;font-weight:600;color:${TONE.green.mast}}
+.oh .big{font-family:${T.display};font-size:72px;line-height:1;font-weight:300;letter-spacing:-1.5px;color:#ffffff;margin-top:8px}
+.oh .cap{font-size:13.5px;line-height:1.45;color:${T.ordSoft};margin-top:10px}
+.oh .ohr{width:66%;display:-ms-flexbox;display:flex;-ms-flex-wrap:wrap;flex-wrap:wrap;border-left:1px solid ${T.ordLine}}
+.oh .st{width:33.333%;padding:12px 20px 14px;border-bottom:1px solid ${T.ordLine}}
+.oh .st:nth-last-child(-n+3){border-bottom:0}
+.oh .sv{font-family:${T.display};font-size:26px;line-height:1.15;font-weight:400;color:#ffffff;overflow-wrap:anywhere}
+.oh .sv small{font-family:${T.sans};font-size:13px;font-weight:400;color:${T.ordSoft};margin-left:4px}
+.oh .svs{font-size:20px;line-height:1.3}
+.nw{white-space:nowrap}
+.oh .sl{font-size:12.5px;line-height:1.35;color:${T.ordSoft};margin-top:4px}
+.cols{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:8px}
+.cols td{vertical-align:bottom;text-align:center;padding:0 2px;border:0}
+.cols .cn{font-size:12px;font-weight:600;color:${T.ink};padding-bottom:4px}
+.cols .cb{background:${TONE.green.solid};border-radius:3px 3px 0 0;margin:0 auto;max-width:40px}
+.cols .cz{background:${T.line};height:2px;margin:0 auto;max-width:40px}
+.cols tr.cl td{vertical-align:top;border-top:1px solid ${T.line};padding-top:8px;font-size:11.5px;line-height:1.3;color:${T.muted}}
+.cols tr.cl td b{display:block;font-size:12px;font-weight:600;color:${T.ink2}}
+.oid{display:inline-block;font-family:Consolas,"SF Mono",Menlo,"Roboto Mono","Courier New",monospace;font-size:13.5px;font-weight:600;letter-spacing:.2px;color:${TONE.green.text};background:${TONE.green.tint};border:1px solid #bfe1cc;border-radius:6px;padding:3px 10px;white-space:nowrap}
+.rt td.ono{color:${T.faint};font-size:13px;white-space:nowrap}
+.rt td.otm{white-space:nowrap;color:${T.ink2}}
+.rt td.pby{color:${T.muted};font-size:13.5px}
+.rt tr.dayrow td{background:${TONE.green.tint};border-left:3px solid ${TONE.green.solid};padding:8px 12px;font-weight:600;font-size:13.5px;color:${TONE.green.text};border-bottom:0}
+.rt tr.dayrow td span{font-weight:400;color:${T.muted};margin-left:8px}
+.nolist{list-style:none;margin-top:8px}
+.nolist li{display:-ms-flexbox;display:flex;-ms-flex-pack:justify;justify-content:space-between;padding:10px 0;border-bottom:1px solid ${T.lineSoft};font-size:14px;color:${T.ink}}
+.nolist li span{color:${T.muted};font-size:13px;white-space:nowrap;margin-left:12px}
 .foot{border-top:1px solid ${T.line};padding-top:20px;font-size:12.5px;line-height:1.6;color:${T.muted};max-width:900px}
 ${toneCss}
 .k-none{border-top-color:${TONE.teal.mast}}
@@ -162,6 +193,8 @@ ${toneCss}
   .w8,.w4{width:100%}
   .bcell{width:100%}
   .rcol{width:100%;margin-bottom:20px}
+  .oh .ohl{width:100%;padding:0 0 20px}
+  .oh .ohr{width:100%;border-left:0;border-top:1px solid ${T.ordLine}}
 }
 /* phones — the report is also read inside a ~360px iframe and Outlook mobile */
 @media (max-width:640px){
@@ -192,11 +225,28 @@ ${toneCss}
   .rt td.tx{-ms-flex-order:4;order:4;width:100%;margin-top:8px;font-size:14px}
   .rt tr.catrow{display:block;padding:0;border-bottom:0;margin-top:8px}
   .rt tr.catrow td{display:block;width:100%;padding:8px 12px}
+  .oh{padding:20px 16px}
+  .oh .big{font-size:60px}
+  .oh .st{width:50%;padding:12px 12px 14px}
+  .oh .st:nth-last-child(-n+3){border-bottom:1px solid ${T.ordLine}}
+  .oh .st:nth-last-child(-n+2){border-bottom:0}
+  .oh .sv{font-size:22px}
+  .cols.many .cn{display:none}
+  .cols tr.cl td{font-size:10.5px}.cols tr.cl td b{font-size:11px}.cols .cn{font-size:11px}
+  .ot td.ono{display:none}
+  .ot td.oidc{-ms-flex-order:1;order:1;-ms-flex:1 1 0%;flex:1 1 0%;min-width:0}
+  .ot td.pc{-ms-flex-order:2;order:2}
+  .ot td.acc{-ms-flex-order:3;order:3;width:100%;-ms-flex:none;flex:none;margin:8px 0 2px}
+  .ot td.otm{-ms-flex-order:4;order:4;font-size:13px;color:${T.muted};margin-right:8px}
+  .ot td.pby{-ms-flex-order:5;order:5;font-size:13px}
+  .ot td.pby:before{content:"· "}
+  .rt tr.dayrow{display:block;padding:0;border-bottom:0;margin-top:8px}
+  .rt tr.dayrow td{display:block;width:100%;padding:8px 12px}
 }
 @media print{
   body{background:${T.sheet}}
   .sheet{margin:0;box-shadow:none;max-width:none}
-  .mast,.kpi,.b,.pill,.bar,.track,.catrow td,.ainote{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .mast,.kpi,.b,.pill,.bar,.track,.catrow td,.ainote,.oh,.oid,.cb,.dayrow td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .rt tr,.bcell,.rcol,.kpi{page-break-inside:avoid;break-inside:avoid}
 }`
 
@@ -208,6 +258,76 @@ function barChart(rows, axis) {
     return `<tr><td class="bl">${esc(r.label)}</td><td class="bt"><div class="track"><div class="bar" style="width:${pct}%;background:${r.color}"></div></div></td><td class="bv">${esc(String(r.value))}</td></tr>`
   }).join('')
   return `<table class="bars">${body}</table><div class="axis">${esc(axis)}</div>`
+}
+
+// ---- Orders Processed: summary panel, charts and the full order list ----
+function ordersSection(o, groups) {
+  const n = (x) => Number(x || 0).toLocaleString('en-IN')
+  const plural = (k, one, many) => `${n(k)} ${k === 1 ? one : many}`
+  if (!o.total) {
+    return `<section class="sec"><h2>Orders Processed</h2>
+    <p class="note">Orders are counted from the order numbers posted in chat, e.g. <b class="nw">WS/DSO/26-27/14219 done</b> or <b class="nw">ND/DSO/26-27/5171</b>.</p>
+    <div class="nodata">No order numbers were posted in this window.</div></section>`
+  }
+  const day = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', timeZone: 'UTC' })
+  const span = o.byDay.length > 1 ? `${day(o.byDay[0].day)} → ${day(o.byDay[o.byDay.length - 1].day)}` : day(o.byDay[0].day)
+  const stat = (v, l, small = '', cls = '') => `<div class="st"><div class="sv${cls}">${v}${small ? `<small>${esc(small)}</small>` : ''}</div><div class="sl">${esc(l)}</div></div>`
+  const stats = [
+    stat(n(o.accounts), 'Accounts that ordered'),
+    stat(esc(String(o.perDay)), 'Orders per active day'),
+    stat(o.busiest ? esc(day(o.busiest.day)) : '—', 'Busiest day', o.busiest ? `· ${o.busiest.n}` : ''),
+    stat(o.peak && o.peak.n ? esc(o.peak.label) : '—', 'Peak processing time'),
+    stat(n(o.repeatAccounts), 'Accounts that ordered again', o.repeatAccounts ? `· ${n(o.repeatOrders)} orders` : ''),
+    stat(o.series.map((x) => `<span class="nw">${esc(x.code)} ${n(x.n)}</span>`).join(' · '), 'By order series', '', ' svs'),
+  ].join('')
+  let h = `<section class="sec">
+    <h2>Orders Processed</h2>
+    <p class="note">Every order number posted in chat (e.g. <b class="nw">WS/DSO/26-27/14219 done</b>), counted once at the time it was first posted. Read straight from the chats — exact, not estimated.</p>
+    <div class="oh">
+      <div class="ohl"><div class="eyb">✓ Orders processed</div><div class="big">${n(o.total)}</div>
+        <div class="cap">${esc(span)} · ${plural(o.accounts, 'account', 'accounts')}<br>${plural(o.activeDays, 'day', 'days')} with orders</div></div>
+      <div class="ohr">${stats}</div>
+    </div>
+  </section>`
+
+  // orders by day (columns) + time of day (bars)
+  const max = Math.max(1, ...o.byDay.map((d) => d.n))
+  const many = o.byDay.length > 14
+  const dayChart = o.byDay.length > 1 ? `<table class="cols${many ? ' many' : ''}"><tr>${o.byDay.map((d) => `<td>${d.n ? `<div class="cn">${d.n}</div><div class="cb" style="height:${Math.max(4, Math.round((d.n / max) * 140))}px"></div>` : '<div class="cz"></div>'}</td>`).join('')}</tr>
+      <tr class="cl">${o.byDay.map((d, i) => `<td>${many ? (i % 2 ? '' : `<b>${esc(d.label.split(' ')[0])}</b>`) : `<b>${esc(d.label)}</b>${esc(d.dow)}`}</td>`).join('')}</tr></table>` : ''
+  const hours = o.byHour.filter((x) => x.n)
+  const hourChart = barChart(hours.map((x) => ({ label: x.label, value: x.n, color: TONE.green.solid })), 'Orders processed (IST)')
+  h += `<div class="row">`
+  if (dayChart) h += `<section class="col w8"><div class="sec"><h2>Orders by Day</h2><p class="note">Orders processed each day${many ? ' (date shown on alternate days)' : ''}. Grey = no orders that day.</p>${dayChart}</div></section>`
+  h += `<section class="col ${dayChart ? 'w4' : 'w12'}"><div class="sec"><h2>When Orders Get Processed</h2><p class="note">Time of day the order number was posted.</p>${hourChart}</div></section></div>`
+
+  // top accounts + active accounts without an order
+  const top = o.topAccounts.slice(0, 10)
+  const ordered = new Set(o.topAccounts.map((a) => a.account))
+  const quiet = (groups || []).filter((g) => g.is_group !== false && !ordered.has(g.group) && g.msgs > 0).sort((a, b) => b.msgs - a.msgs).slice(0, 10)
+  h += `<div class="row">
+    <section class="col ${quiet.length ? 'w8' : 'w12'}"><div class="sec"><h2>Top Ordering Accounts</h2><p class="note">Accounts with the most processed orders this window${o.topAccounts.length > 10 ? ` (top 10 of ${o.topAccounts.length})` : ''}.</p>
+    ${barChart(top.map((a) => ({ label: a.account, value: a.n, color: TONE.green.solid })), 'Orders processed')}</div></section>`
+  if (quiet.length) {
+    h += `<section class="col w4"><div class="sec"><h2>Active, No Order Yet</h2><p class="note">Busiest groups this window with no order number posted — worth a sales follow-up.</p>
+    <ol class="nolist">${quiet.map((g) => `<li>${esc(g.group)}<span>${n(g.msgs)} msgs</span></li>`).join('')}</ol></div></section>`
+  }
+  h += `</div>`
+
+  // the full list, newest first, grouped by day
+  let body = '', i = 0
+  for (const x of o.list) {
+    const same = o.list.filter((y) => y.day === x.day)
+    if (same[0] === x) body += `<tr class="dayrow"><td colspan="6">${esc(x.dayLabel)}<span>${plural(same.length, 'order', 'orders')}</span></td></tr>`
+    i++
+    body += `<tr><td class="ono">${o.total - i + 1}</td><td class="oidc"><span class="oid">${esc(x.id)}</span></td><td class="acc">${esc(x.account)}</td><td class="otm">${esc(x.time)}</td><td class="pby">${esc(x.postedBy || '—')}</td><td class="pc">${pill('green', '✓ Processed')}</td></tr>`
+  }
+  h += `<section class="sec">
+    <h2>All Processed Orders (${n(o.total)})</h2>
+    <p class="note">Newest first, grouped by day. Time is IST, when the order number was posted.</p>
+    <div class="tw"><table class="rt ot"><thead><tr><th style="width:44px">#</th><th style="width:210px">Order ID</th><th>Account</th><th style="width:96px">Time</th><th style="width:170px">Posted by</th><th style="width:130px">Status</th></tr></thead><tbody>${body}</tbody></table></div>
+  </section>`
+  return h
 }
 
 // "a · b · c" / "a | b | c" → separate items (same text, no glued separators)
@@ -255,6 +375,9 @@ function buildBody(d) {
   } else {
     h += `<div class="ainote"><b>This is the free metrics view.</b> Click <b>✨ Generate AI report</b> for the full analysis — escalations by category, opportunities to win, and recommendations.</div>`
   }
+
+  // ---- Orders Processed (the showcase) ----
+  if (d.orders) h += ordersSection(d.orders, groups)
 
   // ---- Regions at a glance ----
   const regions = d.regions || []
