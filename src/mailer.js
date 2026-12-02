@@ -41,4 +41,11 @@ async function sendReport({ to, subject, bodyHtml, attachmentHtml, filename }) {
   })
 }
 
-module.exports = { isConfigured, verify, sendReport, from: () => cfg.SMTP.from }
+// Plain email (alerts). to = array of addresses.
+async function send({ to, subject, html, text }) {
+  if (!isConfigured()) throw new Error('SMTP is not configured')
+  if (!to || !to.length) throw new Error('No recipients')
+  return transport().sendMail({ from: cfg.SMTP.from, to: to.join(', '), subject, html, text })
+}
+
+module.exports = { isConfigured, verify, sendReport, send, from: () => cfg.SMTP.from }

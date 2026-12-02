@@ -63,6 +63,14 @@ module.exports = {
   // watchlist. "Watch all" can only be enabled by a super_admin.
   DEFAULT_WATCH_ALL_GROUPS: false,
 
+  // Email when WhatsApp capture is down (a session not connected) for ALERT_AFTER_MIN
+  // minutes, again every 6 hours while it stays down, and once when it is back.
+  // ALERT_EMAILS: comma-separated recipients (empty = no alert emails).
+  ALERT: {
+    emails: String(process.env.ALERT_EMAILS || '').split(/[\s,;]+/).filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)),
+    afterMs: Math.max(0.05, Number(process.env.ALERT_AFTER_MIN) || 10) * 60000,
+    repeatMs: 6 * 3600000,
+  },
   // SMTP — used to email the daily report. Accepts EMAIL_* (preferred) or SMTP_*
   // names. Configured = host + user + pass all set.
   SMTP: {

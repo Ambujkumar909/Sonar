@@ -12,13 +12,26 @@ const makeWASocket = baileys.default
 const { Browsers } = baileys
 
 // WhatsApp bumps its Web protocol version regularly; connecting with a stale
-// version gets the stream rejected (405) BEFORE a QR is ever issued. Fetch the
-// current version once and pass it to every socket so handshakes are accepted.
-let _waVersion // undefined = not tried; null = failed; [..] = version
-async function getWaVersion() {
-  if (_waVersion !== undefined) return _waVersion
-  try { const { version } = await baileys.fetchLatestBaileysVersion(); _waVersion = version }
-  catch { _waVersion = null }
+// version gets the stream rejected (405). Fetch the current version at startup,
+// and fetch it AGAIN whenever WhatsApp answers 405 (at most once a minute):
+// a long-running process otherwise keeps a version WhatsApp has since retired
+// and every reconnect fails until someone restarts the app.
+// A failed lookup never replaces a good version (Baileys answers a failed fetch
+// with its own older built-in version, which is exactly what gets rejected).
+const WA_VERSION = { fetch: () => baileys.fetchLatestBaileysVersion(), refreshMs: 60000 }
+let _waVersion // undefined = not tried; null = lookup failed; [..] = version
+let _waVersionAt = 0
+async function getWaVersion({ refresh = false } = {}) {
+  if (_waVersion !== undefined) {
+    if (!refresh && _waVersion !== null) return _waVersion
+    if (Date.now() - _waVersionAt < WA_VERSION.refreshMs) return _waVersion
+  }
+  _waVersionAt = Date.now()
+  try {
+    const r = await WA_VERSION.fetch()
+    if (Array.isArray(r?.version) && !r.error) _waVersion = r.version
+    else if (_waVersion === undefined) _waVersion = null
+  } catch { if (_waVersion === undefined) _waVersion = null }
   return _waVersion
 }
 
@@ -27,6 +40,7 @@ const store = require('./store')
 const textlog = require('./textlog')
 const { usePostgresAuthState } = require('./waauth')
 const { classify, backoff } = require('./reconnect')
+const captureAlert = require('./captureAlert')
 
 const SILENT = pino({ level: 'silent' })
 
@@ -109,6 +123,7 @@ class SessionManager {
   startSupervisor() {
     clearInterval(this._supervisor)
     this._supervisor = setInterval(() => {
+      this.checkCaptureAlerts()
       if (this.licenseHeld) return // nothing runs while license is inactive
       for (const s of this.sessions.values()) {
         if (s.terminated) continue
@@ -233,7 +248,12 @@ class SessionManager {
       const { state, saveCreds } = await usePostgresAuthState(id) // creds/keys in Postgres
       s.saveCreds = saveCreds
 
-      const version = await getWaVersion() // current WA Web version (fixes 405 stale-version rejects)
+      const before = _waVersion
+      const version = await getWaVersion({ refresh: !!s.refreshVersion }) // current WA Web version
+      if (s.refreshVersion && version && String(version) !== String(before)) {
+        this.log(id, 'info', 'wa-version', `WhatsApp version updated to ${version.join('.')} — reconnecting with it`)
+      }
+      s.refreshVersion = false
       const sock = makeWASocket({
         auth: state,
         ...(version ? { version } : {}),
@@ -311,6 +331,8 @@ class SessionManager {
     if (!s || s.terminated) return
     const decision = classify(code)
     this.log(id, decision.action === 'reconnect' ? 'warn' : 'error', String(decision.code), decision.reason)
+    s.lastClose = decision
+    if (code === 405) s.refreshVersion = true // usually a retired WA version: look up the current one before retrying
 
     if (decision.action === 'reauth') {
       await this.logout(id)
@@ -623,10 +645,51 @@ class SessionManager {
   // ---- helpers ----------------------------------------------------------
   setStatus(id, status) {
     const s = this.sessions.get(id)
-    if (s) s.status = status
+    if (s) { s.status = status; this.trackDowntime(s, status) }
     store.setSessionStatus(id, status)
     this.emit('status', { id, status })
     this.pushSessions()
+  }
+
+  // ---- capture-down alerts ---------------------------------------------
+  // A session is "down" from the moment it leaves "open" until it is open again.
+  // A user stop or an inactive license is deliberate, not an outage.
+  trackDowntime(s, status, now = Date.now()) {
+    if (status === 'open') {
+      if (s.downAlertedAt && s.downSince) this.sendCaptureAlert(s, 'up', now, s.downSince)
+      s.downSince = null; s.downAlertedAt = null
+    } else if (status === 'stopped' || status === 'held') {
+      s.downSince = null; s.downAlertedAt = null
+    } else if (!s.downSince) {
+      s.downSince = now
+    }
+  }
+
+  // Runs every 25s (supervisor): email once a session has been down ALERT_AFTER_MIN,
+  // then a reminder every 6 hours while it stays down.
+  checkCaptureAlerts(now = Date.now()) {
+    if (!cfg.ALERT.emails.length) return
+    for (const s of this.sessions.values()) {
+      if (!s.downSince || s.userStopped || this.licenseHeld) continue
+      const kind = s.downAlertedAt ? 'still' : 'down'
+      const due = s.downAlertedAt ? now - s.downAlertedAt >= cfg.ALERT.repeatMs : now - s.downSince >= cfg.ALERT.afterMs
+      if (!due) continue
+      s.downAlertedAt = now
+      this.sendCaptureAlert(s, kind, now, s.downSince)
+    }
+  }
+
+  async sendCaptureAlert(s, kind, now, since) {
+    try {
+      const row = await store.getSession(s.id).catch(() => null)
+      const r = await captureAlert.send(kind, {
+        name: row?.name || row?.pushname || s.id, phone: row?.phone || '', status: s.status,
+        since, now, lastReason: s.lastClose?.reason, attempts: s.attempt,
+      })
+      if (r.sent) this.log(s.id, 'info', 'alert', `Alert email sent (${kind === 'up' ? 'capture back' : 'capture down'}) to ${r.sent} recipient${r.sent === 1 ? '' : 's'}`)
+    } catch (e) {
+      this.log(s.id, 'error', 'alert', `Alert email failed: ${e?.message || e}`)
+    }
   }
 
   log(id, level, code, message) {
@@ -657,3 +720,5 @@ class SessionManager {
 }
 
 module.exports = SessionManager
+// test hooks: the version lookup and its cache
+module.exports._waVersion = { WA_VERSION, getWaVersion, get: () => _waVersion, set: (v, at = 0) => { _waVersion = v; _waVersionAt = at } }
