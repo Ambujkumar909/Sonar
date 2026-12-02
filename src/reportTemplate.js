@@ -52,10 +52,10 @@ const OPP_CATS = [
   { key: 'bulk', title: '① Bulk / Project High-Value Demand' },
   { key: 'deal', title: '② Deal-at-Close (discount / scheme pending)' },
   { key: 'newcollection', title: '③ New-Collection / Assortment Expansion' },
-  { key: 'onboarding', title: '④ New-Account / Onboarding (channel growth)' },
+  { key: 'onboarding', title: '④ New-Customer / Onboarding (channel growth)' },
   { key: 'convert', title: '⑤ Convert & Save (available-but-unconfirmed + substitution)' },
 ]
-const OPP_MIX = { bulk: 'Bulk / Project high-value', convert: 'Convert & save', newcollection: 'New-collection / assortment', onboarding: 'New-account / onboarding', deal: 'Deal-at-close (discount)' }
+const OPP_MIX = { bulk: 'Bulk / Project high-value', convert: 'Convert & save', newcollection: 'New-collection / assortment', onboarding: 'New-customer / onboarding', deal: 'Deal-at-close (discount)' }
 const sevTone = (s) => (String(s).toLowerCase().startsWith('h') ? 'red' : 'amber')
 const KPI_TONE = { red: 'red', amber: 'amber', green: 'green', purple: 'purple' }
 const BANNER_TONE = { good: 'green', warn: 'amber', bad: 'red' }
@@ -273,11 +273,11 @@ function ordersSection(o, groups) {
   const span = o.byDay.length > 1 ? `${day(o.byDay[0].day)} → ${day(o.byDay[o.byDay.length - 1].day)}` : day(o.byDay[0].day)
   const stat = (v, l, small = '', cls = '') => `<div class="st"><div class="sv${cls}">${v}${small ? `<small>${esc(small)}</small>` : ''}</div><div class="sl">${esc(l)}</div></div>`
   const stats = [
-    stat(n(o.accounts), 'Accounts that ordered'),
+    stat(n(o.accounts), 'Customers that ordered'),
     stat(esc(String(o.perDay)), 'Orders per active day'),
     stat(o.busiest ? esc(day(o.busiest.day)) : '—', 'Busiest day', o.busiest ? `· ${o.busiest.n}` : ''),
     stat(o.peak && o.peak.n ? esc(o.peak.label) : '—', 'Peak processing time'),
-    stat(n(o.repeatAccounts), 'Accounts that ordered again', o.repeatAccounts ? `· ${n(o.repeatOrders)} orders` : ''),
+    stat(n(o.repeatAccounts), 'Customers that ordered again', o.repeatAccounts ? `· ${n(o.repeatOrders)} orders` : ''),
     stat(o.series.map((x) => `<span class="nw">${esc(x.code)} ${n(x.n)}</span>`).join(' · '), 'By order series', '', ' svs'),
   ].join('')
   let h = `<section class="sec">
@@ -285,7 +285,7 @@ function ordersSection(o, groups) {
     <p class="note">Every order number posted in chat (e.g. <b class="nw">WS/DSO/26-27/14219 done</b>), counted once at the time it was first posted. Read straight from the chats — exact, not estimated.</p>
     <div class="oh">
       <div class="ohl"><div class="eyb">✓ Orders processed</div><div class="big">${n(o.total)}</div>
-        <div class="cap">${esc(span)} · ${plural(o.accounts, 'account', 'accounts')}<br>${plural(o.activeDays, 'day', 'days')} with orders</div></div>
+        <div class="cap">${esc(span)} · ${plural(o.accounts, 'customer', 'customers')}<br>${plural(o.activeDays, 'day', 'days')} with orders</div></div>
       <div class="ohr">${stats}</div>
     </div>
   </section>`
@@ -306,7 +306,7 @@ function ordersSection(o, groups) {
   const ordered = new Set(o.topAccounts.map((a) => a.account))
   const quiet = (groups || []).filter((g) => g.is_group !== false && g.customer !== false && !ordered.has(g.group) && g.msgs > 0).sort((a, b) => b.msgs - a.msgs).slice(0, 10)
   h += `<div class="row">
-    <section class="col ${quiet.length ? 'w8' : 'w12'}"><div class="sec"><h2>Top Ordering Accounts</h2><p class="note">Accounts with the most processed orders this window${o.topAccounts.length > 10 ? ` (top 10 of ${o.topAccounts.length})` : ''}.</p>
+    <section class="col ${quiet.length ? 'w8' : 'w12'}"><div class="sec"><h2>Top Ordering Customers</h2><p class="note">Customers with the most processed orders this window${o.topAccounts.length > 10 ? ` (top 10 of ${o.topAccounts.length})` : ''}.</p>
     ${barChart(top.map((a) => ({ label: a.account, value: a.n, color: TONE.green.solid })), 'Orders processed')}</div></section>`
   if (quiet.length) {
     h += `<section class="col w4"><div class="sec"><h2>Active, No Order Yet</h2><p class="note">Busiest groups this window with no order number posted — worth a sales follow-up.</p>
@@ -325,7 +325,7 @@ function ordersSection(o, groups) {
   h += `<section class="sec">
     <h2>All Processed Orders (${n(o.total)})</h2>
     <p class="note">Newest first, grouped by day. Time is IST, when the order number was posted.</p>
-    <div class="tw"><table class="rt ot"><thead><tr><th style="width:44px">#</th><th style="width:210px">Order ID</th><th>Account</th><th style="width:96px">Time</th><th style="width:170px">Posted by</th><th style="width:130px">Status</th></tr></thead><tbody>${body}</tbody></table></div>
+    <div class="tw"><table class="rt ot"><thead><tr><th style="width:44px">#</th><th style="width:210px">Order ID</th><th>Customer</th><th style="width:96px">Time</th><th style="width:170px">Posted by</th><th style="width:130px">Status</th></tr></thead><tbody>${body}</tbody></table></div>
   </section>`
   return h
 }
@@ -345,12 +345,12 @@ function buildBody(d) {
   let escChart = null
   if (hasAI && (d.escalationCounts || []).length) {
     const rows = d.escalationCounts.map((x) => ({ ...x, meta: ESC_MIX[x.category] })).filter((x) => x.meta).sort((a, b) => b.count - a.count)
-    if (rows.length) escChart = barChart(rows.map((r) => ({ label: r.meta.label, value: r.count, color: TONE[r.meta.tone].solid })), 'Accounts affected')
+    if (rows.length) escChart = barChart(rows.map((r) => ({ label: r.meta.label, value: r.count, color: TONE[r.meta.tone].solid })), 'Customers affected')
   }
   let oppChart = null
   if (hasAI && (d.opportunityCounts || []).length) {
     const rows = d.opportunityCounts.map((x) => ({ label: OPP_MIX[x.category], count: x.count })).filter((x) => x.label).sort((a, b) => b.count - a.count)
-    if (rows.length) oppChart = barChart(rows.map((r) => ({ label: r.label, value: r.count, color: TONE.green.solid })), 'Accounts with opportunity')
+    if (rows.length) oppChart = barChart(rows.map((r) => ({ label: r.label, value: r.count, color: TONE.green.solid })), 'Customers with opportunity')
   }
 
   // ---- masthead: title, subtitle, tag line, KPIs ----
@@ -399,7 +399,7 @@ function buildBody(d) {
     }).join('')
     h += `<section class="sec">
     <h2>Regions at a Glance</h2>
-    <p class="note">Unique customers handled per sales region: each group counts once if the customer posted in this window, however many messages it sent. ${hasAI ? 'With escalations and opportunities (accounts) and the key read for each region.' : 'Message volume is shown for context.'} Region comes from the group-name prefix (AP1, AP2, AP, RY, TG; everything else is Hyderabad).</p>
+    <p class="note">Unique customers handled per sales region: each group counts once if the customer posted in this window, however many messages it sent. ${hasAI ? 'With escalations and opportunities (customers) and the key read for each region.' : 'Message volume is shown for context.'} Region comes from the group-name prefix (AP1, AP2, AP, RY, TG; everything else is Hyderabad).</p>
     <div class="rgs">${cards}</div>
   </section>`
   }
@@ -407,13 +407,13 @@ function buildBody(d) {
   // ---- Activity by Account + Escalations by Category ----
   h += `<div class="row">
   <section class="col ${escChart ? 'w8' : 'w12'}"><div class="sec">
-    <h2>Activity by Account (messages${d.windowShort ? ', ' + esc(d.windowShort) : ''})</h2>
+    <h2>Activity by Customer (messages${d.windowShort ? ', ' + esc(d.windowShort) : ''})</h2>
     <p class="note">${esc(d.byAccountNote || 'Top 15 groups by message volume this window.')}${(d.regions || []).length ? ' Bar colour = region (see Regions at a Glance).' : ''}</p>
     ${byAcct || '<div class="nodata">No data.</div>'}
   </div></section>`
   if (escChart) {
     h += `<section class="col w4"><div class="sec">
-    <h2>Escalations by Category (accounts affected)</h2>
+    <h2>Escalations by Category (customers affected)</h2>
     <p class="note">The four escalation buckets.</p>
     ${escChart}
   </div></section>`
@@ -435,7 +435,7 @@ function buildBody(d) {
     h += `<section class="sec">
     <h2>Key Escalations / Open Items — by Category</h2>
     <p class="note">Four parts: Stock missing · Dispatch · Quality · All other. Quotes verbatim (Hindi context translated).</p>
-    <div class="tw"><table class="rt"><thead><tr><th style="width:96px">Severity</th><th style="width:220px">Account</th><th>Issue (verbatim)</th></tr></thead><tbody>${body}</tbody></table></div>
+    <div class="tw"><table class="rt"><thead><tr><th style="width:96px">Severity</th><th style="width:220px">Customer</th><th>Issue (verbatim)</th></tr></thead><tbody>${body}</tbody></table></div>
   </section>`
   }
 
@@ -455,11 +455,11 @@ function buildBody(d) {
   <section class="col ${oppChart ? 'w8' : 'w12'}"><div class="sec">
     <h2>Opportunities to Win — by Category</h2>
     <p class="note">Winnable demand surfacing in chat. Inferential — an enquiry is not a booked order; convert &amp; confirm against ERP. Quotes verbatim.</p>
-    <div class="tw"><table class="rt"><thead><tr><th style="width:96px">Value</th><th style="width:200px">Account</th><th>Signal (verbatim)</th></tr></thead><tbody>${body}</tbody></table></div>
+    <div class="tw"><table class="rt"><thead><tr><th style="width:96px">Value</th><th style="width:200px">Customer</th><th>Signal (verbatim)</th></tr></thead><tbody>${body}</tbody></table></div>
   </div></section>`
     if (oppChart) {
       h += `<section class="col w4"><div class="sec">
-    <h2>Opportunities by Category (accounts)</h2>
+    <h2>Opportunities by Category (customers)</h2>
     <p class="note">Where winnable demand is concentrated this window.</p>
     ${oppChart}
   </div></section>`

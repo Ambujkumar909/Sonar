@@ -22,7 +22,7 @@ async function generateReport({ ids, days = null, ai = false, generatedAt = Date
   const daysLabel = days ? `${days}-Day Snapshot` : 'Full History'
   const msgWindow = days ? `${days}d` : 'all'
   const title = `Customer Chat Review (${daysLabel})`
-  const footerBase = (win) => `Generated from Sonar-captured WhatsApp chats (${win}). Escalations grouped in 4 categories; Opportunities in 5 (Bulk/Project · Deal-at-close · New-collection · Onboarding · Convert & save). Opportunity signals are inferential — an enquiry is not a booked order; validate & value against SAP/ERP. Quotes verbatim (Hindi translated). Counts are accounts-affected. Unique customers handled = WhatsApp groups where the customer posted at least once in this window; each group counts once, however many messages it sent. Confidential — internal management use only.`
+  const footerBase = (win) => `Generated from Sonar-captured WhatsApp chats (${win}). Escalations grouped in 4 categories; Opportunities in 5 (Bulk/Project · Deal-at-close · New-collection · Onboarding · Convert & save). Opportunity signals are inferential — an enquiry is not a booked order; validate & value against SAP/ERP. Quotes verbatim (Hindi translated). Counts are customers affected (each WhatsApp group is one customer). Unique customers handled = WhatsApp groups where the customer posted at least once in this window; each group counts once, however many messages it sent. Confidential — internal management use only.`
 
   if (scoped && ids.length === 0) {
     return { html: renderReport({ title, subtitle: 'Sonar WhatsApp capture', tagLine: 'No sessions granted', kpis: [], groups: [], ai: false, footerNote: footerBase('—') }), stats: { messages: 0, chats: 0 } }

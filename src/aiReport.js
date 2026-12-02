@@ -24,7 +24,7 @@ const SCHEMA = {
       description: 'EXACTLY three at-a-glance boxes (return 3): one bad (the worst systemic problem this window, e.g. portal/QR outage or dispatch), one warn (stock/discontinuation risk), one good (opportunities to win). Each with a concrete named example.',
       items: {
         type: 'object', additionalProperties: false,
-        properties: { tone: { type: 'string', enum: ['bad', 'warn', 'good'] }, label: { type: 'string' }, text: { type: 'string', description: 'One tight sentence with named accounts / short "quotes".' } },
+        properties: { tone: { type: 'string', enum: ['bad', 'warn', 'good'] }, label: { type: 'string' }, text: { type: 'string', description: 'One tight sentence with named customers / short "quotes".' } },
         required: ['tone', 'label', 'text'],
       },
     },
@@ -45,7 +45,7 @@ const SCHEMA = {
         properties: {
           category: { type: 'string', enum: ESC_CATS, description: 'stock=missing/discontinued/no-stock; dispatch=delay/urgent/not-dispatched; quality=defect/wrong/return/same-lot; other=portal/QR/mapping/ledger/rate.' },
           severity: { type: 'string', enum: ['High', 'Med'] },
-          account: { type: 'string', description: 'Account/group name exactly as it appears.' },
+          account: { type: 'string', description: 'Customer (WhatsApp group) name exactly as it appears.' },
           issue: { type: 'string', description: 'What happened, with a short verbatim "quote". Use **bold** sparingly for the key fact.' },
         },
         required: ['category', 'severity', 'account', 'issue'],
@@ -53,7 +53,7 @@ const SCHEMA = {
     },
     escalation_counts: {
       type: 'array',
-      description: 'ACCOUNTS AFFECTED per escalation category (one entry per category present). Not row counts.',
+      description: 'CUSTOMERS AFFECTED per escalation category (one entry per category present; each group is one customer). Not row counts.',
       items: { type: 'object', additionalProperties: false, properties: { category: { type: 'string', enum: ESC_CATS }, count: { type: 'integer' } }, required: ['category', 'count'] },
     },
     opportunities: {
@@ -72,7 +72,7 @@ const SCHEMA = {
     },
     opportunity_counts: {
       type: 'array',
-      description: 'ACCOUNTS with an opportunity per category (one entry per category present).',
+      description: 'CUSTOMERS with an opportunity per category (one entry per category present; each group is one customer).',
       items: { type: 'object', additionalProperties: false, properties: { category: { type: 'string', enum: OPP_CATS }, count: { type: 'integer' } }, required: ['category', 'count'] },
     },
     groups: {
@@ -96,7 +96,7 @@ const SCHEMA = {
         type: 'object', additionalProperties: false,
         properties: {
           region: { type: 'string', enum: REGIONS.map((r) => r.key), description: REGIONS.map((r) => `${r.key}=${r.label}`).join('; ') },
-          summary: { type: 'string', description: 'One line, naming the account(s). Use **bold** for the key fact.' },
+          summary: { type: 'string', description: 'One line, naming the customer(s). Use **bold** for the key fact.' },
         },
         required: ['region', 'summary'],
       },
@@ -117,9 +117,10 @@ Rules:
 - TWO parallel structures:
   1) ESCALATIONS — problems, split into 4 categories: stock / dispatch / quality / other (portal-QR-mapping, ledger, rate).
   2) OPPORTUNITIES — winnable demand (the sales lever), split into 5 categories: bulk/project · deal-at-close · new-collection · onboarding · convert-&-save. Opportunities are INFERENTIAL (an enquiry ≠ a booked order) — flag them as signals to convert, never as confirmed sales.
-- Counts (escalation_counts, opportunity_counts) are ACCOUNTS AFFECTED per category, not message or row counts.
+- Each WhatsApp group is ONE customer. In everything you write (banner, KPI labels, issues, signals, region lines, actions) call them "customer"/"customers", never "account"/"accounts".
+- Counts (escalation_counts, opportunity_counts) are CUSTOMERS AFFECTED per category (distinct groups), not message or row counts.
 - For per-group rows: use the EXACT names from the GROUP ACTIVITY table, one row each; pick a status colour reflecting the window.
-- Per-region rows: one line per region present, naming the account(s) behind it.
+- Per-region rows: one line per region present, naming the customer(s) behind it.
 - Recommendations in 3 buckets: fix/protect now, win now (convert opportunities), structural (30–90 days).
 - Return your analysis via the required structured schema ONLY.
 
