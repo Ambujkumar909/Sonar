@@ -304,7 +304,7 @@ function ordersSection(o, groups) {
   // top accounts + active accounts without an order
   const top = o.topAccounts.slice(0, 10)
   const ordered = new Set(o.topAccounts.map((a) => a.account))
-  const quiet = (groups || []).filter((g) => g.is_group !== false && !ordered.has(g.group) && g.msgs > 0).sort((a, b) => b.msgs - a.msgs).slice(0, 10)
+  const quiet = (groups || []).filter((g) => g.is_group !== false && g.customer !== false && !ordered.has(g.group) && g.msgs > 0).sort((a, b) => b.msgs - a.msgs).slice(0, 10)
   h += `<div class="row">
     <section class="col ${quiet.length ? 'w8' : 'w12'}"><div class="sec"><h2>Top Ordering Accounts</h2><p class="note">Accounts with the most processed orders this window${o.topAccounts.length > 10 ? ` (top 10 of ${o.topAccounts.length})` : ''}.</p>
     ${barChart(top.map((a) => ({ label: a.account, value: a.n, color: TONE.green.solid })), 'Orders processed')}</div></section>`
@@ -382,23 +382,24 @@ function buildBody(d) {
   // ---- Regions at a glance ----
   const regions = d.regions || []
   if (regions.length) {
-    const total = regions.reduce((n, r) => n + r.msgs, 0) || 1
+    const total = regions.reduce((n, r) => n + (r.customers || 0), 0) || 1
     const cards = regions.map((r) => {
-      const pct = Math.round((r.msgs / total) * 100)
+      const cust = r.customers || 0
+      const pct = Math.round((cust / total) * 100)
       const pills = hasAI
         ? `<div class="rgp">${pill(r.escalations ? 'red' : 'grey', `${r.escalations} escalation${r.escalations === 1 ? '' : 's'}`)}${pill(r.opportunities ? 'green' : 'grey', `${r.opportunities} opportunit${r.opportunities === 1 ? 'y' : 'ies'}`)}</div>`
         : ''
       return `<div class="rgc"><div class="rg" style="border-top-color:${esc(r.color)}">
         <div class="rn"><span class="rdot" style="background:${esc(r.color)}"></span>${esc(r.label)}</div>
-        <div class="rv">${esc(r.msgs.toLocaleString('en-IN'))}<span>messages</span></div>
-        <div class="rgm">${pct}% of all messages · ${r.groups} group${r.groups === 1 ? '' : 's'}</div>
+        <div class="rv">${esc(cust.toLocaleString('en-IN'))}<span>${cust === 1 ? 'customer' : 'customers'}</span></div>
+        <div class="rgm">${pct}% of customers handled · ${r.msgs.toLocaleString('en-IN')} messages</div>
         <div class="share"><div style="width:${Math.max(1, pct)}%;background:${esc(r.color)}"></div></div>
         ${pills}${r.summary ? `<div class="rgs1">${md(r.summary)}</div>` : ''}
       </div></div>`
     }).join('')
     h += `<section class="sec">
     <h2>Regions at a Glance</h2>
-    <p class="note">Message volume per sales region, with ${hasAI ? 'escalations and opportunities (accounts) and the key read for each region' : 'its share of all messages'}. Region comes from the group-name prefix (AP1, AP2, AP, RY, TG; everything else is Hyderabad).</p>
+    <p class="note">Unique customers handled per sales region: each group counts once if the customer posted in this window, however many messages it sent. ${hasAI ? 'With escalations and opportunities (accounts) and the key read for each region.' : 'Message volume is shown for context.'} Region comes from the group-name prefix (AP1, AP2, AP, RY, TG; everything else is Hyderabad).</p>
     <div class="rgs">${cards}</div>
   </section>`
   }
@@ -477,7 +478,9 @@ function buildBody(d) {
       if (g.regionLabel && (i === 0 || groups[i - 1].region !== g.region)) {
         const same = groups.filter((x) => x.region === g.region)
         const n = same.reduce((t, x) => t + x.msgs, 0)
-        head = `<tr class="catrow"><td colspan="4" style="border-left-color:${esc(g.regionColor)}">${esc(g.regionLabel)} · ${same.length} ${g.region === 'direct' ? 'chat' : 'group'}${same.length === 1 ? '' : 's'} · ${n.toLocaleString('en-IN')} messages</td></tr>`
+        const c = same.filter((x) => x.customer).length
+        const who = g.region === 'direct' ? `${same.length} chat${same.length === 1 ? '' : 's'}` : `${c} customer${c === 1 ? '' : 's'} handled`
+        head = `<tr class="catrow"><td colspan="4" style="border-left-color:${esc(g.regionColor)}">${esc(g.regionLabel)} · ${who} · ${n.toLocaleString('en-IN')} messages</td></tr>`
       }
       return head + `<tr><td class="nm">${esc(g.group)}</td><td class="msgs">${esc(String(g.msgs))}</td><td class="pc">${pill(tone, g.statusLabel || 'Active')}</td><td class="tx">${g.concern ? md(g.concern) : '—'}</td></tr>`
     }).join('')}</tbody></table></div>

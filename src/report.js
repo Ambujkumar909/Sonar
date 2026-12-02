@@ -22,7 +22,7 @@ async function generateReport({ ids, days = null, ai = false, generatedAt = Date
   const daysLabel = days ? `${days}-Day Snapshot` : 'Full History'
   const msgWindow = days ? `${days}d` : 'all'
   const title = `Customer Chat Review (${daysLabel})`
-  const footerBase = (win) => `Generated from Sonar-captured WhatsApp chats (${win}). Escalations grouped in 4 categories; Opportunities in 5 (Bulk/Project · Deal-at-close · New-collection · Onboarding · Convert & save). Opportunity signals are inferential — an enquiry is not a booked order; validate & value against SAP/ERP. Quotes verbatim (Hindi translated). Counts are accounts-affected. Confidential — internal management use only.`
+  const footerBase = (win) => `Generated from Sonar-captured WhatsApp chats (${win}). Escalations grouped in 4 categories; Opportunities in 5 (Bulk/Project · Deal-at-close · New-collection · Onboarding · Convert & save). Opportunity signals are inferential — an enquiry is not a booked order; validate & value against SAP/ERP. Quotes verbatim (Hindi translated). Counts are accounts-affected. Unique customers handled = WhatsApp groups where the customer posted at least once in this window; each group counts once, however many messages it sent. Confidential — internal management use only.`
 
   if (scoped && ids.length === 0) {
     return { html: renderReport({ title, subtitle: 'Sonar WhatsApp capture', tagLine: 'No sessions granted', kpis: [], groups: [], ai: false, footerNote: footerBase('—') }), stats: { messages: 0, chats: 0 } }
@@ -41,20 +41,22 @@ async function generateReport({ ids, days = null, ai = false, generatedAt = Date
   if (totalMsgs === 0) {
     return {
       html: renderReport({ title, subtitle: `Source: Sonar WhatsApp capture · generated ${genOn}`, tagLine: `Window: ${daysLabel} · no messages captured yet`,
-        kpis: [{ value: '0', label: 'Groups' }, { value: '0', label: 'Messages' }, { value: '0', label: 'Orders processed', cls: 'green' }], groups: [], ai: false, footerNote: footerBase(daysLabel) }),
+        kpis: [{ value: '0', label: 'Unique customers handled' }, { value: '0', label: 'Messages' }, { value: '0', label: 'Orders processed', cls: 'green' }], groups: [], ai: false, footerNote: footerBase(daysLabel) }),
       stats: { messages: 0, chats: 0 },
     }
   }
 
-  const ga = (await q(`SELECT COALESCE(NULLIF(chat_name, ''), chat_jid) name, COUNT(*)::int msgs, MAX(is_group)::int is_group FROM messages${filt} GROUP BY 1 ORDER BY msgs DESC`, p)).rows
-  const groupActivity = ga.map((r) => ({ name: r.name, msgs: r.msgs, is_group: !!r.is_group }))
-  const groupCount = groupActivity.filter((g) => g.is_group).length || groupActivity.length
+  // cust = messages from the customer side (not our team). A group is one customer.
+  const ga = (await q(`SELECT COALESCE(NULLIF(chat_name, ''), chat_jid) name, COUNT(*)::int msgs, SUM(CASE WHEN from_me = 0 THEN 1 ELSE 0 END)::int cust, MAX(is_group)::int is_group FROM messages${filt} GROUP BY 1 ORDER BY msgs DESC`, p)).rows
+  const groupActivity = ga.map((r) => ({ name: r.name, msgs: r.msgs, is_group: !!r.is_group, customer: !!r.is_group && r.cust > 0 }))
+  // Unique customers handled: each group counted once if the customer posted in the window.
+  const customers = groupActivity.filter((g) => g.customer).length
 
   // Processed orders: order numbers posted in chat (see src/orders.js), not AI.
   const ov = orders.orderView(await orders.processedOrders({ ids, days, generatedAt }))
 
   const baseKpis = [
-    { value: String(groupCount), label: 'Groups (active)' },
+    { value: customers.toLocaleString('en-IN'), label: 'Unique customers handled' },
     { value: '~' + totalMsgs.toLocaleString('en-IN'), label: `Messages (${msgWindow})` },
     { value: ov.total.toLocaleString('en-IN'), label: 'Orders processed', cls: 'green' },
   ]
@@ -70,7 +72,7 @@ async function generateReport({ ids, days = null, ai = false, generatedAt = Date
   const rv = regionView({
     groups: groupActivity.map((g) => {
       const a = aiByName.get(norm(g.name))
-      return { group: g.name, msgs: g.msgs, is_group: g.is_group, statusCls: a?.status_class, statusLabel: a?.status_label, concern: a?.concern }
+      return { group: g.name, msgs: g.msgs, is_group: g.is_group, customer: g.customer, statusCls: a?.status_class, statusLabel: a?.status_label, concern: a?.concern }
     }),
     escalations: aidata?.escalations, opportunities: aidata?.opportunities, aiRegions: aidata?.regions, ai: aiOk,
   })
@@ -78,8 +80,8 @@ async function generateReport({ ids, days = null, ai = false, generatedAt = Date
 
   const data = {
     title,
-    subtitle: `Source: WhatsApp capture · ${groupCount} group${groupCount !== 1 ? 's' : ''} · generated ${genOn}`,
-    tagLine: `Window: ${windowShort}  |  ${groupCount} groups  |  ~${totalMsgs.toLocaleString('en-IN')} messages  |  ${ov.total.toLocaleString('en-IN')} orders processed`,
+    subtitle: `Source: WhatsApp capture · ${customers} customer${customers !== 1 ? 's' : ''} handled · generated ${genOn}`,
+    tagLine: `Window: ${windowShort}  |  ${customers} customers handled  |  ~${totalMsgs.toLocaleString('en-IN')} messages  |  ${ov.total.toLocaleString('en-IN')} orders processed`,
     windowShort,
     kpis: baseKpis,
     groups,
