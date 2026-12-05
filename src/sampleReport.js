@@ -6,6 +6,39 @@
 const { renderReport } = require('./reportTemplate')
 const { regionView } = require('./regions')
 const { orderView } = require('./orders')
+const { requestView } = require('./requests')
+
+// Demo chat lines for Open Requests (20 Jul – 02 Aug 2026 IST), run through the real rules.
+const SAMPLE_NOW = Date.parse('2026-08-02T19:00:00+05:30')
+const SAMPLE_REQUESTS = requestView([ // [customer, "MM-DD HH:MM" IST, from_me, text]
+  ['Shreenathji', '07-23 12:10', 0, 'Need 6 books of Verona for the showroom, when can you send?'],
+  ['Shreenathji', '07-27 10:00', 0, 'Reminder: Verona books still not received'],
+  ['Sham Emp', '07-26 15:30', 0, 'STILL WAITING for the 10-Jul dispatch, please share LR copy'],
+  ['Decor India, Noida', '07-27 11:00', 0, 'Need 128 m of Linen Legacy for a project, hold stock please'],
+  ['Caliber Group', '07-29 11:20', 0, 'Need 40 m Velvetlike 07 for a hotel project, please confirm stock'],
+  ['Caliber Group', '07-30 16:05', 0, 'Any update on the 40 m?'],
+  ['Kejals', '07-30 10:12', 0, 'Good morning sir 🙏'],
+  ['Kejals', '07-30 12:40', 0, 'Rate for Silky Satin 21 and 24? Customer waiting'],
+  ['Kejals', '07-31 15:02', 1, 'DS/DSO/26-27/5171 done'],
+  ['Odds and Ends', '07-31 09:30', 0, 'Order of 10-Jul still not dispatched, STILL WAITING'],
+  ['Sham Emp', '08-01 11:48', 0, 'Pls share dispatch date for last PO'],
+  ['Sham Emp', '08-01 12:02', 1, 'Will check and revert'],
+  ['Colors', '07-31 17:20', 0, 'Rate for Velvetlike 07 and 12 please'],
+  ['KVT Furnishings', '08-01 10:02', 0, 'Web shows Aug, portal shows 15-Sept for Wigan. Which is right?'],
+  ['KVT Furnishings', '08-02 11:05', 1, 'WS/DSO/26-27/14301'],
+  ['Mansaram', '08-02 09:15', 0, 'Send 2 books of new Linen Legacy collection'],
+  ['Mansaram', '08-02 11:46', 1, 'ws / dso / 26-27 / 14296 done'],
+  ['Ganpati Exc', '08-02 10:40', 0, 'Discount approval on 96 m? Will confirm order today'],
+  ['Ganpati Exc', '08-02 18:10', 1, 'ND/DSO/26-27/5240'],
+  ['Ashoka Foam', '08-02 12:30', 0, 'order punch nahi ho raha, QR se price nahi aa rahi'],
+  ['Ashoka Foam', '08-02 12:31', 0, 'please check urgent'],
+  ['HomeStore / Orchid', '08-02 14:15', 0, 'Need price list + samples for the 6 new books'],
+  ['Drapes & Spreads', '08-02 13:00', 0, 'ok thanks 👍'],
+  ['Colors', '08-02 15:40', 0, '[sticker]'],
+  ['Decor India, Noida', '08-02 10:20', 1, 'WS/DSO/26-27/14288 done'], // asked 6 days ago: older
+  ['Decor India, Noida', '08-02 16:37', 1, 'WS/DSO/26-27/14310'],
+  ['Kapaas', '08-02 14:12', 1, 'WS/DSO/26-27/14299'],
+].map(([chat_name, t, from_me, text]) => ({ chat_name, is_group: 1, from_me, text, ts: Date.parse(`2026-${t.replace(' ', 'T')}:00+05:30`) })), SAMPLE_NOW)
 
 // Demo processed orders (fixed, 31 Jul – 02 Aug 2026 IST). Live reports read them from
 // order numbers posted in chat, e.g. "WS/DSO/26-27/14219 done".
@@ -131,6 +164,7 @@ function build() {
       { value: String(rv.customers), label: 'Unique customers handled' },
       { value: '~554', label: 'Messages (1d)' },
       { value: '28', label: 'Orders processed', cls: 'green' },
+      { value: String(SAMPLE_REQUESTS.open.length), label: 'Open requests (customers waiting)', cls: 'amber' },
       { value: '12', label: 'Portal/QR/mapping outage', cls: 'red' },
       { value: '12', label: 'Stock-out / discontinued', cls: 'amber' },
       { value: '17', label: 'Opportunities to win', cls: 'green' },
@@ -143,6 +177,7 @@ function build() {
     groups: rv.groups,
     regions: rv.regions,
     orders: orderView(SAMPLE_ORDERS),
+    requests: SAMPLE_REQUESTS,
     escalations: rv.escalations,
     escalationCounts: [{ category: 'other', count: 13 }, { category: 'stock', count: 12 }, { category: 'dispatch', count: 8 }, { category: 'quality', count: 3 }],
     opportunities: rv.opportunities,

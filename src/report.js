@@ -9,6 +9,7 @@ const aiReport = require('./aiReport')
 const { renderReport } = require('./reportTemplate')
 const { regionView } = require('./regions')
 const orders = require('./orders')
+const requests = require('./requests')
 
 const IN = (opts) => (ms) => (ms ? new Date(Number(ms)).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', ...opts }) : '—')
 const fmtDateTime = IN({ day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -54,11 +55,14 @@ async function generateReport({ ids, days = null, ai = false, generatedAt = Date
 
   // Processed orders: order numbers posted in chat (see src/orders.js), not AI.
   const ov = orders.orderView(await orders.processedOrders({ ids, days, generatedAt }))
+  // Open requests (src/requests.js): own 4-day / 15-day windows, whatever this report's window.
+  const rq = await requests.openRequests({ ids, generatedAt })
 
   const baseKpis = [
     { value: customers.toLocaleString('en-IN'), label: 'Unique customers handled' },
     { value: '~' + totalMsgs.toLocaleString('en-IN'), label: `Messages (${msgWindow})` },
     { value: ov.total.toLocaleString('en-IN'), label: 'Orders processed', cls: 'green' },
+    { value: rq.open.length.toLocaleString('en-IN'), label: 'Open requests (customers waiting)', cls: 'amber' },
   ]
 
   let aidata = null
@@ -87,6 +91,7 @@ async function generateReport({ ids, days = null, ai = false, generatedAt = Date
     groups,
     regions: rv.regions,
     orders: ov,
+    requests: rq,
     ai: aiOk,
     footerNote: footerBase(windowShort),
   }

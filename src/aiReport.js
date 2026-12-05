@@ -30,7 +30,7 @@ const SCHEMA = {
     },
     kpis: {
       type: 'array',
-      description: 'EXACTLY three headline KPI counts (return 3), beyond total groups/messages/orders processed, which are added separately. Typically: the dominant problem bucket (tone red), stock-out/discontinued accounts (amber), and opportunities-to-win accounts (green).',
+      description: 'EXACTLY three headline KPI counts (return 3), beyond customers handled/messages/orders processed/open requests, which are added separately. Typically: the dominant problem bucket (tone red), stock-out/discontinued accounts (amber), and opportunities-to-win accounts (green).',
       items: {
         type: 'object', additionalProperties: false,
         properties: { value: { type: 'string', description: 'Short, e.g. "12", "17".' }, label: { type: 'string' }, tone: { type: 'string', enum: ['', 'red', 'amber', 'green', 'purple'] } },

@@ -172,6 +172,32 @@ table.rt{width:100%;border-collapse:collapse;font-size:14px}
 .cols .cz{background:${T.line};height:2px;margin:0 auto;max-width:40px}
 .cols tr.cl td{vertical-align:top;border-top:1px solid ${T.line};padding-top:8px;font-size:11.5px;line-height:1.3;color:${T.muted}}
 .cols tr.cl td b{display:block;font-size:12px;font-weight:600;color:${T.ink2}}
+/* open requests: navy panel, one age bar, then who is waiting and who closed today */
+.oh.rq{background:${T.mast}}
+.oh.rq .eyb{color:${TONE.amber.mast}}
+.oh.rq .cap,.oh.rq .sl{color:${T.mastSoft}}
+.oh.rq .cap b{color:${TONE.red.mast};font-weight:500}
+.oh.rq .ohr,.oh.rq .st{border-color:${T.mastLine}}
+.oh.rq .st{width:50%}
+.oh.rq .age{width:100%;margin-top:24px;padding-top:20px;border-top:1px solid ${T.mastLine}}
+.ageh{font-size:13px;color:${T.mastSoft};margin-bottom:8px}
+.agebar{width:100%;border-collapse:separate;border-spacing:2px 0;table-layout:fixed;margin:0 -2px}
+.agebar td{height:12px;padding:0;border:0;font-size:0;line-height:0}
+.agebar td:first-child{border-radius:3px 0 0 3px}.agebar td:last-child{border-radius:0 3px 3px 0}
+.agek{margin-top:12px;font-size:13px;color:${T.mastSoft}}
+.agek span{display:inline-block;margin:0 20px 4px 0;white-space:nowrap}
+.agek i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px;vertical-align:-1px}
+.agek b{color:#ffffff;font-weight:500;margin-left:4px}
+.rqh{font-family:${T.display};font-size:16px;font-weight:600;color:${T.ink};margin:28px 0 4px}
+.rqh span{font-weight:400;color:${T.muted};margin-left:8px}
+.rt tr.grp td{padding:8px 12px;font-weight:500;font-size:13.5px;border-bottom:0}
+.rt tr.grp td span{font-weight:400;margin-left:8px}
+.rt tr.grp.g-red td{background:${TONE.red.tint};color:${TONE.red.text}}
+.rt tr.grp.g-amber td{background:${TONE.amber.tint};color:${TONE.amber.text}}
+.rt td.age{white-space:nowrap}
+.rt.qt td.ono{color:${T.muted}}
+.rt td.tx .ask{display:block;margin-top:4px;font-size:13px;color:${T.muted}}
+.rt td.otm .dt{display:block;font-size:12.5px;color:${T.muted}}
 .oid{display:inline-block;font-family:Consolas,"SF Mono",Menlo,"Roboto Mono","Courier New",monospace;font-size:13.5px;font-weight:600;letter-spacing:.2px;color:${TONE.green.text};background:${TONE.green.tint};border:1px solid #bfe1cc;border-radius:6px;padding:3px 10px;white-space:nowrap}
 .rt td.ono{color:${T.faint};font-size:13px;white-space:nowrap}
 .rt td.otm{white-space:nowrap;color:${T.ink2}}
@@ -240,13 +266,23 @@ ${toneCss}
   .ot td.otm{-ms-flex-order:4;order:4;font-size:13px;color:${T.muted};margin-right:8px}
   .ot td.pby{-ms-flex-order:5;order:5;font-size:13px}
   .ot td.pby:before{content:"· "}
+  .qt td.ono{display:none}
+  .qt td.otm{-ms-flex-order:2;order:2;font-size:13px;color:${T.muted};margin-right:12px}
+  .qt td.age{-ms-flex-order:3;order:3}
+  .qt td.otm .dt{display:inline;margin-left:4px}
+  .rt tr.grp{display:block;padding:0;border-bottom:0;margin-top:8px}
+  .rt tr.grp td{display:block;width:100%}
+  .ct td.oidc{-ms-flex-order:2;order:2;width:100%;margin-top:8px}
+  .ct td.pc{-ms-flex-order:3;order:3;margin-top:8px}
+  .oh.rq .st{width:50%}
+  .oh.rq .st:nth-last-child(-n+3){border-bottom:0}
   .rt tr.dayrow{display:block;padding:0;border-bottom:0;margin-top:8px}
   .rt tr.dayrow td{display:block;width:100%;padding:8px 12px}
 }
 @media print{
   body{background:${T.sheet}}
   .sheet{margin:0;box-shadow:none;max-width:none}
-  .mast,.kpi,.b,.pill,.bar,.track,.catrow td,.ainote,.oh,.oid,.cb,.dayrow td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .mast,.kpi,.b,.pill,.bar,.track,.catrow td,.ainote,.oh,.oid,.cb,.dayrow td,.agebar td,.agek i,.grp td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .rt tr,.bcell,.rcol,.kpi{page-break-inside:avoid;break-inside:avoid}
 }`
 
@@ -330,6 +366,61 @@ function ordersSection(o, groups) {
   return h
 }
 
+// ---- Open Requests: who is waiting (up to 15 days) and who was closed today ----
+function requestsSection(r) {
+  const n = (x) => Number(x || 0).toLocaleString('en-IN')
+  const plural = (k, one, many) => `${n(k)} ${k === 1 ? one : many}`
+  const IST = (ms, o) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', ...o }).replace(/(am|pm)/i, (x) => x.toLowerCase())
+  const day = (ms) => IST(ms, { day: '2-digit', month: 'short' }), time = (ms) => IST(ms, { hour: '2-digit', minute: '2-digit', hour12: true })
+  const age = (d) => (d < 1 ? 'Today' : plural(d, 'day', 'days'))
+  const tone = (x) => (x.overdue ? 'red' : x.ageDays >= 1 ? 'amber' : 'grey')
+  const stat = (v, l, sub) => `<div class="st"><div class="sv">${v}</div><div class="sl">${esc(l)}${sub ? `<br>${esc(sub)}` : ''}</div></div>`
+  const open = r.open, fresh = open.filter((x) => !x.overdue)
+
+  // age bar: oldest on the left, one colour per bucket, so the overdue share reads first
+  const buckets = [
+    { label: `Over ${r.days} days`, n: r.overdue, c: TONE.red.mast },
+    { label: '2 to 3 days', n: fresh.filter((x) => x.ageDays >= 2).length, c: TONE.amber.mast },
+    { label: '1 day', n: fresh.filter((x) => x.ageDays === 1).length, c: '#c9a35b' },
+    { label: 'Today', n: fresh.filter((x) => x.ageDays < 1).length, c: TONE.grey.mast },
+  ].filter((b) => b.n)
+  const ageBar = open.length ? `<div class="age"><div class="ageh">How long they have been waiting</div>
+      <table class="agebar" role="presentation"><tr>${buckets.map((b) => `<td width="${Math.round((b.n / open.length) * 100)}%" style="width:${(b.n / open.length) * 100}%;background:${b.c}" bgcolor="${b.c}"></td>`).join('')}</tr></table>
+      <div class="agek">${buckets.map((b) => `<span><i style="background:${b.c}"></i>${esc(b.label)}<b>${n(b.n)}</b></span>`).join('')}</div></div>` : ''
+
+  let h = `<section class="sec">
+    <h2>Open Requests</h2>
+    <div class="oh rq">
+      <div class="ohl"><div class="eyb">Still open</div><div class="big">${n(open.length)}</div>
+        <div class="cap">${plural(open.length, 'customer', 'customers')} waiting${r.overdue ? `<br><b>${n(r.overdue)} overdue</b>, waiting over ${r.days} days` : ''}</div></div>
+      <div class="ohr">${stat(n(r.requested), `New requests, last ${r.days} days`, 'customers who asked')}${stat(n(r.closedToday.length), 'Closed today', r.closedToday.length ? `${n(r.closedTodayRecent)} from the last ${r.days} days, ${n(r.closedTodayOlder)} older` : 'customers')}</div>
+      ${ageBar}
+    </div>`
+
+  // who is waiting: overdue first, then the last 4 days; oldest first inside each
+  h += `<div class="rqh">Waiting for a document number<span>${plural(open.length, 'customer', 'customers')}</span></div>`
+  if (!open.length) {
+    h += `<div class="nodata">Nobody is waiting. Every request from the last ${r.lookback} days has a document number.</div>`
+  } else {
+    let body = ''
+    const groups = [[open.filter((x) => x.overdue), 'red', `Overdue, waiting over ${r.days} days`], [fresh, 'amber', `From the last ${r.days} days`]]
+    for (const [rows, t, label] of groups) {
+      if (!rows.length) continue
+      body += `<tr class="grp g-${t}"><td colspan="5">${esc(label)}<span>${plural(rows.length, 'customer', 'customers')}</span></td></tr>`
+      body += rows.map((x) => `<tr><td class="ono">${open.indexOf(x) + 1}</td><td class="acc">${esc(x.customer)}</td><td class="otm">${esc(day(x.since))}<span class="dt">${esc(time(x.since))}</span></td><td class="age">${pill(tone(x), age(x.ageDays))}</td><td class="tx">${esc(x.text.length > 160 ? x.text.slice(0, 157) + '…' : x.text)}${x.asks > 1 ? `<span class="ask">Asked ${x.asks} times, last on ${esc(day(x.last))} at ${esc(time(x.last))}</span>` : ''}</td></tr>`).join('')
+    }
+    h += `<div class="tw"><table class="rt qt"><thead><tr><th style="width:44px">#</th><th style="width:220px">Customer</th><th style="width:120px">Waiting since</th><th style="width:96px">Open for</th><th>Request, first message verbatim</th></tr></thead><tbody>${body}</tbody></table></div>`
+  }
+
+  // who was closed today
+  const ct = r.closedToday
+  h += `<div class="rqh">Closed today<span>${plural(ct.length, 'customer', 'customers')}</span></div>`
+  h += ct.length
+    ? `<div class="tw"><table class="rt qt ct"><thead><tr><th style="width:44px">#</th><th style="width:220px">Customer</th><th style="width:120px">Time</th><th style="width:210px">Document number</th><th>Request was</th></tr></thead><tbody>${ct.map((x, i) => `<tr><td class="ono">${i + 1}</td><td class="acc">${esc(x.customer)}</td><td class="otm">${esc(time(x.ts))}</td><td class="oidc"><span class="oid">${esc(x.id)}</span>${x.more ? ` <span class="nw" style="color:${T.muted};font-size:13px">+${x.more} more</span>` : ''}</td><td class="pc">${x.kind === 'recent' ? pill('green', `From the last ${r.days} days`) : pill('grey', 'Older')}</td></tr>`).join('')}</tbody></table></div>`
+    : `<div class="nodata">No document numbers posted today yet.</div>`
+  return h + `</section>`
+}
+
 // "a · b · c" / "a | b | c" → separate items (same text, no glued separators)
 const items = (s, sep) => String(s ?? '').split(sep).map((x) => x.trim()).filter(Boolean)
 
@@ -378,6 +469,9 @@ function buildBody(d) {
 
   // ---- Orders Processed (the showcase) ----
   if (d.orders) h += ordersSection(d.orders, groups)
+
+  // ---- Open Requests ----
+  if (d.requests) h += requestsSection(d.requests)
 
   // ---- Regions at a glance ----
   const regions = d.regions || []
