@@ -47,13 +47,26 @@ function classify(statusCode) {
   return { code: statusCode ?? 'unknown', action: 'reconnect', reason: `Unknown close (${statusCode}) — reconnecting` }
 }
 
-// Exponential backoff with jitter, hard-capped so recovery stays fast.
+// Wait before reconnect attempt #n (1-based). The first cfg.fastTries are quick
+// (1s, 1.5s, 2.3s … capped at maxDelayMs); after that the wait doubles from
+// decayStartMs up to maxBackoffMs. minDelay is a per-code floor. ±jitter.
 function backoff(attempt, cfg, minDelay = 0) {
-  const raw = cfg.baseDelayMs * Math.pow(cfg.factor, Math.max(0, attempt - 1))
-  const capped = Math.min(raw, cfg.maxDelayMs)
-  const floored = Math.max(capped, minDelay)
-  const jitter = floored * cfg.jitter * (Math.random() * 2 - 1)
-  return Math.max(500, Math.round(floored + jitter))
+  const n = Math.max(1, attempt)
+  const fast = cfg.fastTries ?? Infinity
+  const raw = n <= fast
+    ? Math.min(cfg.baseDelayMs * Math.pow(cfg.factor, n - 1), cfg.maxDelayMs)
+    : (cfg.decayStartMs || cfg.maxDelayMs) * Math.pow(cfg.decayFactor || 2, n - fast - 1)
+  const cap = cfg.maxBackoffMs || cfg.maxDelayMs
+  const base = Math.min(Math.max(raw, minDelay), cap)
+  const jitter = base * cfg.jitter * (Math.random() * 2 - 1)
+  return Math.min(cap, Math.max(500, Math.round(base + jitter)))
 }
 
-module.exports = { classify, backoff, POLICY }
+// "8.0s", "4m 05s", "30 min"
+function fmtDelay(ms) {
+  if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`
+  const t = Math.round(ms / 1000), m = Math.floor(t / 60), s = t % 60
+  return s ? `${m}m ${String(s).padStart(2, '0')}s` : `${m} min`
+}
+
+module.exports = { classify, backoff, fmtDelay, POLICY }

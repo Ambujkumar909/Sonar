@@ -2,7 +2,7 @@
 //  Sonar — multi-session Baileys manager (READ-ONLY)
 //  - One Baileys socket per session, each with its own auth dir.
 //  - Never sends a message, receipt, or presence. Pure observer.
-//  - Self-healing: classified reconnects + watchdog, sub-3-min recovery.
+//  - Self-healing: classified reconnects + watchdog, quick retries, then back-off capped at 30 min.
 // =============================================================
 const QR = require('qrcode')
 const pino = require('pino')
@@ -39,7 +39,7 @@ const cfg = require('./config')
 const store = require('./store')
 const textlog = require('./textlog')
 const { usePostgresAuthState } = require('./waauth')
-const { classify, backoff } = require('./reconnect')
+const { classify, backoff, fmtDelay } = require('./reconnect')
 const captureAlert = require('./captureAlert')
 
 const SILENT = pino({ level: 'silent' })
@@ -143,9 +143,10 @@ class SessionManager {
     const s = this.sessions.get(id)
     if (!s || s.terminated) return
     clearTimeout(s.reconnectTimer)
+    s.nextRetryAt = Date.now() + delay
     s.reconnectTimer = setTimeout(() => {
       const cur = this.sessions.get(id)
-      if (cur) cur.reconnectTimer = null
+      if (cur) { cur.reconnectTimer = null; cur.nextRetryAt = null }
       this.start(id).catch((e) => {
         this.log(id, 'error', 'start-fail', `Start threw: ${e?.message || e} — retrying`)
         this.scheduleStart(id, Math.min(cfg.RECONNECT.maxDelayMs, 5000))
@@ -163,6 +164,7 @@ class SessionManager {
         live: live ? live.status : 'offline',
         hasQr: !!live?.qrDataUrl, // QR itself fetched per-session via getQr (keeps /state small)
         attempt: live?.attempt || 0,
+        nextRetryAt: live?.reconnectTimer ? live.nextRetryAt : null,
         lastActivity: live?.lastActivity || null,
       }
     })
@@ -239,7 +241,7 @@ class SessionManager {
     }
     s.terminated = false
     clearTimeout(s.reconnectTimer)
-    s.reconnectTimer = null
+    s.reconnectTimer = null; s.nextRetryAt = null
     s.lastActivity = Date.now()
 
     if (this.licenseHeld) { this.setStatus(id, 'held'); return } // gated by license
@@ -280,9 +282,11 @@ class SessionManager {
       this.armWatchdog(id)
     } catch (e) {
       // Never let a startup exception kill the session — reschedule.
-      this.log(id, 'error', 'start-exc', `Startup error: ${e?.message || e} — retrying`)
+      s.attempt = (s.attempt || 0) + 1
+      const delay = backoff(s.attempt, cfg.RECONNECT, 4000)
+      this.log(id, 'error', 'start-exc', `Startup error: ${e?.message || e} — retry #${s.attempt} in ${fmtDelay(delay)}`)
       this.setStatus(id, 'reconnecting')
-      this.scheduleStart(id, 4000)
+      this.scheduleStart(id, delay)
     }
   }
 
@@ -297,13 +301,17 @@ class SessionManager {
 
     if (qr) {
       s.qrDataUrl = await QR.toDataURL(qr, { margin: 1, width: 320 })
+      const fresh = s.status !== 'qr'
+      s.awaitingScan = true
       this.setStatus(id, 'qr')
-      this.log(id, 'info', 'qr', 'New QR ready — scan via WhatsApp ▸ Linked Devices')
+      // WhatsApp refreshes the code every ~20s: log only the first one of each pairing round
+      if (fresh) this.log(id, 'info', 'qr', 'QR ready — scan via WhatsApp ▸ Linked Devices')
       this.emit('qr', { id, qr: s.qrDataUrl })
     }
 
     if (connection === 'open') {
       s.attempt = 0
+      s.awaitingScan = false
       s.qrDataUrl = null
       s.openedAt = Date.now() // used to suppress new-group alerts during initial sync
       const me = s.sock?.user
@@ -330,11 +338,14 @@ class SessionManager {
     const s = this.sessions.get(id)
     if (!s || s.terminated) return
     const decision = classify(code)
-    this.log(id, decision.action === 'reconnect' ? 'warn' : 'error', String(decision.code), decision.reason)
+    const qrExpired = s.status === 'qr' && decision.action === 'reconnect'
+    this.log(id, qrExpired ? 'info' : decision.action === 'reconnect' ? 'warn' : 'error', String(decision.code),
+      qrExpired ? 'QR expired without a scan — a new one comes with the next retry (or press Restart)' : decision.reason)
     s.lastClose = decision
     if (code === 405) s.refreshVersion = true // usually a retired WA version: look up the current one before retrying
 
     if (decision.action === 'reauth') {
+      s.awaitingScan = true
       await this.logout(id)
       this.setStatus(id, 'reauth')
       s.attempt = 0
@@ -342,14 +353,12 @@ class SessionManager {
       return
     }
 
-    // reconnect — forever, with capped backoff (recovery always < 3 min)
+    // reconnect — forever: a few quick tries, then waits doubling up to 30 min
     s.attempt = (s.attempt || 0) + 1
-    const overSoft = s.attempt > cfg.RECONNECT.softFailLimit
-    const delay = overSoft
-      ? cfg.RECONNECT.cooldownMs
-      : backoff(s.attempt, cfg.RECONNECT, decision.minDelay || 0)
+    const delay = backoff(s.attempt, cfg.RECONNECT, decision.minDelay || 0)
     this.setStatus(id, 'reconnecting')
-    this.log(id, 'info', 'retry', `Reconnect attempt #${s.attempt} in ${(delay / 1000).toFixed(1)}s`)
+    const slow = s.attempt > cfg.RECONNECT.fastTries
+    this.log(id, 'info', 'retry', `Reconnect attempt #${s.attempt} in ${fmtDelay(delay)}${slow ? ' (backing off)' : ''}`)
     this.scheduleStart(id, delay)
   }
 
@@ -366,7 +375,7 @@ class SessionManager {
       const wsState = ws?.readyState // 0 connecting 1 open 2 closing 3 closed
 
       // stuck "connecting" too long -> force a clean restart
-      if ((cur.status === 'connecting' || cur.status === 'reconnecting') &&
+      if ((cur.status === 'connecting' || cur.status === 'reconnecting') && !cur.reconnectTimer &&
           idle > cfg.RECONNECT.connectingTimeoutMs) {
         this.log(id, 'warn', 'watchdog', 'Stuck connecting — forcing restart')
         this.forceRestart(id)
@@ -381,11 +390,12 @@ class SessionManager {
     }, cfg.RECONNECT.watchdogMs)
   }
 
-  forceRestart(id) {
+  // manual = a person pressed Restart / New QR: skip any backoff and start the quick tries over.
+  forceRestart(id, { manual = false } = {}) {
     const s = this.sessions.get(id)
-    if (!s) return
-    try { s.sock?.end?.(new Error('watchdog-restart')) } catch {}
-    s.attempt = Math.max(1, s.attempt)
+    if (!s) { if (manual) this.start(id).catch(() => this.scheduleStart(id, 3000)); return }
+    try { s.sock?.end?.(new Error(manual ? 'manual-restart' : 'watchdog-restart')) } catch {}
+    s.attempt = manual ? 0 : Math.max(1, s.attempt)
     this.scheduleStart(id, 800)
   }
 
@@ -683,7 +693,7 @@ class SessionManager {
     try {
       const row = await store.getSession(s.id).catch(() => null)
       const r = await captureAlert.send(kind, {
-        name: row?.name || row?.pushname || s.id, phone: row?.phone || '', status: s.status,
+        name: row?.name || row?.pushname || s.id, phone: row?.phone || '', status: s.awaitingScan ? 'qr' : s.status,
         since, now, lastReason: s.lastClose?.reason, attempts: s.attempt,
       })
       if (r.sent) this.log(s.id, 'info', 'alert', `Alert email sent (${kind === 'up' ? 'capture back' : 'capture down'}) to ${r.sent} recipient${r.sent === 1 ? '' : 's'}`)
@@ -711,6 +721,10 @@ class SessionManager {
       }
       if (await store.waHasCreds(row.id)) {
         this.log(row.id, 'info', 'boot', 'Restoring session on startup (creds in Postgres)')
+        this.start(row.id).catch(() => this.scheduleStart(row.id, 3000))
+      } else if (row.phone) {
+        // was linked before but WhatsApp unlinked it: show a QR again (and keep alerting)
+        this.log(row.id, 'info', 'boot', 'Session needs a re-scan — showing a QR')
         this.start(row.id).catch(() => this.scheduleStart(row.id, 3000))
       } else {
         store.setSessionStatus(row.id, 'idle')

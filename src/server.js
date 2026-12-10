@@ -131,12 +131,12 @@ app.delete('/api/sessions/:id', auth.requireUserAdmin, wrap(async (req, res) => 
   await manager.deleteSession(req.params.id); ok(res, {})
 }))
 app.get('/api/sessions/:id/qr', auth.requireSessionAccess, (req, res) => ok(res, { qr: manager.getQr(req.params.id) }))
-app.post('/api/sessions/:id/restart', sessGuard, (req, res) => { auth.audit(req, 'session.restart', req.params.id); manager.forceRestart(req.params.id); ok(res, {}) })
+app.post('/api/sessions/:id/restart', sessGuard, (req, res) => { auth.audit(req, 'session.restart', req.params.id); manager.forceRestart(req.params.id, { manual: true }); ok(res, {}) })
 app.post('/api/sessions/:id/stop', sessGuard, (req, res) => { auth.audit(req, 'session.stop', req.params.id); manager.stopSession(req.params.id); ok(res, {}) })
 app.post('/api/sessions/:id/resume', sessGuard, (req, res) => { auth.audit(req, 'session.resume', req.params.id); manager.resumeSession(req.params.id); ok(res, {}) })
 app.post('/api/sessions/:id/logout', sessGuard, wrap(async (req, res) => {
   auth.audit(req, 'session.newqr', req.params.id)
-  await manager.logout(req.params.id); manager.forceRestart(req.params.id); ok(res, {})
+  await manager.logout(req.params.id); manager.forceRestart(req.params.id, { manual: true }); ok(res, {})
 }))
 app.post('/api/sessions/:id/watchall', auth.requireSuperAdmin, auth.requireSessionAccess, wrap(async (req, res) => {
   auth.audit(req, 'session.watchall', req.params.id, String(!!req.body.value))
@@ -529,6 +529,10 @@ io.on('connection', async (socket) => {
       catch (e) { console.error('retention sweep failed:', e?.message || e) }
     }
     sweep(); setInterval(sweep, 24 * 3600 * 1000)
+    const sweepEvents = () => store.cleanupEvents(cfg.EVENT_RETAIN_DAYS)
+      .then((n) => { if (n) console.log(`  retention: cleared ${n} System Metrics event(s) > ${cfg.EVENT_RETAIN_DAYS}d`) })
+      .catch((e) => console.error('event retention sweep failed:', e?.message || e))
+    sweepEvents(); setInterval(sweepEvents, 3600 * 1000)
     scheduler.start().catch((e) => console.error('scheduler start failed:', e?.message || e)) // DB-configurable report schedule
   })
 })().catch((e) => { console.error('BOOT FAILED:', e); process.exit(1) })

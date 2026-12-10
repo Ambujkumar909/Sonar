@@ -39,7 +39,7 @@ It's built for teams that must **never miss a lead**: link one or more WhatsApp 
 | 🔭 **Read-only by design** | Never sends messages, receipts, or presence — purely passive |
 | 🔌 **Multi-session** | Link unlimited WhatsApp devices, each with its own QR |
 | 🎯 **Targeted capture** | Watch specific **groups** and **phone numbers** — nothing else is stored |
-| ♻️ **Self-healing** | Reconnects through *every* disconnect code; recovery always **< 3 minutes** |
+| ♻️ **Self-healing** | Reconnects through *every* disconnect code; quick retries first, then back-off capped at **30 min** (Restart retries now) |
 | 💬 **Elite chat reader** | Recent chats sidebar, group/direct filter, date separators, per-sender colours |
 | 🗂️ **Permanent archive** | Per-chat `.txt` logs (kept forever) + 30-day Postgres hot store |
 | 🔐 **4-tier RBAC + RLS** | super_admin / admin / manager / viewer, with per-session access grants |

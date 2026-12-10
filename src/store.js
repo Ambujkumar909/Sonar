@@ -266,9 +266,10 @@ module.exports = {
     const cutoff = Date.now() - days * 24 * 3600 * 1000
     const r = await q(`DELETE FROM messages WHERE ts < $1`, [cutoff])
     await q(`DELETE FROM chats WHERE last_ts < $1 AND jid NOT IN (SELECT DISTINCT chat_jid FROM messages WHERE messages.session_id = chats.session_id)`, [cutoff])
-    await q(`DELETE FROM events WHERE ts < $1`, [cutoff])
     return r.rowCount || 0
   },
+  // System Metrics log: keep only the last `days` days
+  cleanupEvents: async (days = 5) => (await q(`DELETE FROM events WHERE ts < $1`, [Date.now() - days * 86400000])).rowCount || 0,
 
   // ---- users ----
   createUser: (username, pass_hash, salt, role = 'admin') => q(`INSERT INTO users (username,pass_hash,salt,role,created_at) VALUES ($1,$2,$3,$4,$5)`, [username, pass_hash, salt, role, Date.now()]),

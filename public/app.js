@@ -436,6 +436,7 @@ async function renderSessions() {
       <div class="kv">
         <div class="k">Reconnects</div><div class="v">${s.reconnects || 0}</div>
         <div class="k">Retry attempt</div><div class="v">${s.attempt || 0}</div>
+        ${s.nextRetryAt && st !== 'open' ? `<div class="k">Next retry</div><div class="v">${fmtClock(s.nextRetryAt)}${canWrite() ? `<div style="color:var(--ink-faint);font-size:12px;font-weight:400">press Restart to retry now</div>` : ''}</div>` : ''}
         <div class="k">Watch all groups</div><div class="v">${s.watch_all ? 'Yes' : 'No'}</div>
         <div class="k">Last connected</div><div class="v">${s.last_open ? fmtTime(s.last_open) : '—'}</div>
       </div>
@@ -731,7 +732,7 @@ function renderAbout() {
     ['eye', 'Read-only by design', 'Never sends a message, receipt, or presence. Purely passive — like sonar that detects without emitting.'],
     ['phone', 'Multi-session', 'Link unlimited WhatsApp devices, each with its own QR. One dashboard for all of them.'],
     ['target', 'Targeted capture', 'Watch only the groups & numbers you choose — captured in both directions, nothing else stored.'],
-    ['refresh', 'Self-healing', 'Reconnects through every WhatsApp disconnect code. Recovery is always under three minutes.'],
+    ['refresh', 'Self-healing', 'Reconnects through every WhatsApp disconnect code: quick retries first, then a calm back-off (max 30 min) during long outages.'],
     ['shield', 'RBAC + audit', 'Four roles, per-session access grants, and a full audit trail of every login and action.'],
     ['key', 'Licensed & hardened', 'Ed25519 machine-bound licensing, server-side enforcement, optional bytecode build.'],
   ]

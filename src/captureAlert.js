@@ -31,7 +31,7 @@ function build(kind, info) {
   const what = kind === 'up'
     ? `Sonar is connected and capturing messages again. Messages sent while it was down (${esc(IST(info.since))} → ${esc(IST(info.now))}) may be missing from Sonar and from reports for that period.`
     : scan
-      ? 'WhatsApp has unlinked this device. <b>A re-scan is needed:</b> open Sonar ▸ Sessions and scan the QR code from the phone (WhatsApp ▸ Linked devices). No messages are captured until then.'
+      ? 'WhatsApp has unlinked this device. <b>A re-scan is needed:</b> open Sonar ▸ Sessions and scan the QR code from the phone (WhatsApp ▸ Linked devices). If no QR is showing, press Restart on the session first. No messages are captured until then.'
       : 'Sonar is retrying automatically and no messages are being captured right now. If this email repeats, the connection needs a look.'
   const rows = [
     ['Session', esc(name) + (info.phone ? ` · ${esc(info.phone)}` : '')],

@@ -24,6 +24,7 @@ module.exports = {
   // Retention: keep this many days of messages in the DB (the .txt files keep
   // EVERYTHING forever as the permanent archive). Older DB rows are auto-purged.
   RETAIN_DAYS: Number(process.env.RETAIN_DAYS) || 30,
+  EVENT_RETAIN_DAYS: Number(process.env.EVENT_RETAIN_DAYS) || 5, // System Metrics log kept this many days
 
   // Abuse limits
   MAX_SESSIONS: Number(process.env.MAX_SESSIONS) || 50, // cap concurrent device sessions
@@ -34,16 +35,19 @@ module.exports = {
   SYNC_FULL_HISTORY: true,    // pull recent history on connect for the chat list
   MARK_ONLINE: false,         // stay invisible — do not broadcast presence
 
-  // Reconnection engine — tuned so recovery is ALWAYS well under 3 minutes.
-  // No single backoff wait ever exceeds maxDelayMs, so once WhatsApp is
-  // reachable again we re-attach within seconds. Never miss a lead.
+  // Reconnection engine. The first `fastTries` reconnects are near-instant: from the
+  // event history, 129 of 138 drops came back on the 1st try (~4s), so fast = 1 + 2 = 3.
+  // After that the wait doubles each try (15s, 30s, 1m … ) up to 30 min, so a long
+  // outage or an unscanned QR doesn't flood System Metrics. A manual Restart resets it.
   RECONNECT: {
     baseDelayMs: 1000,
     factor: 1.5,
-    maxDelayMs: 12000,        // hard ceiling per wait — recovery stays fast
+    maxDelayMs: 12000,        // ceiling per wait during the fast tries
     jitter: 0.25,             // ±25% to avoid thundering-herd against WA edge
-    softFailLimit: 1000,      // effectively never stop retrying transient faults
-    cooldownMs: 15000,        // even the "long" pause is only 15s
+    fastTries: Number(process.env.RECONNECT_FAST_TRIES) || 3,
+    decayStartMs: 15000,      // first wait after the fast tries, then doubling
+    decayFactor: 2,
+    maxBackoffMs: 30 * 60000, // never wait longer than 30 min
     watchdogMs: 10000,        // aggressive health check every 10s
     connectingTimeoutMs: 45000, // stuck "connecting" > 45s -> force a fresh restart
     staleOpenMs: 90000,       // "open" but silent > 90s -> proactive ping/restart
