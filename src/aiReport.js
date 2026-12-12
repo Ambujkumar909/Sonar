@@ -14,6 +14,7 @@ const MAX_TRANSCRIPT_CHARS = 300_000
 
 const ESC_CATS = ['stock', 'dispatch', 'quality', 'other']
 const OPP_CATS = ['bulk', 'deal', 'newcollection', 'onboarding', 'convert']
+const LOST_CATS = ['stock', 'delivery', 'delay', 'followup']
 
 const SCHEMA = {
   type: 'object',
@@ -101,11 +102,44 @@ const SCHEMA = {
         required: ['region', 'summary'],
       },
     },
+    lost_business: {
+      type: 'array',
+      description: 'Business LOST or AT RISK of being lost, one row per customer and reason. Only with clear evidence in chat; return none rather than guess.',
+      items: {
+        type: 'object', additionalProperties: false,
+        properties: {
+          reason: { type: 'string', enum: LOST_CATS, description: 'stock=item not available / discontinued / far ETA; delivery=our delivery date or mode did not suit the customer (needed sooner, by air, site date); delay=slowness on our side (punching, approval, discount nod, quotation, portal, dispatch processing); followup=customer asked and nobody came back (no reply, quote or price list never sent, enquiry went cold).' },
+          status: { type: 'string', enum: ['lost', 'at_risk'], description: 'lost=customer cancelled, bought elsewhere, or the need passed. at_risk=customer is waiting, pushing or frustrated and will be lost without action now.' },
+          customer: { type: 'string', description: 'Customer (WhatsApp group) name exactly as it appears.' },
+          what: { type: 'string', description: 'What was lost or is at risk: product and quantity as stated, e.g. "Signature Velvet 3007, 18 m". Use **bold** for the quantity.' },
+          metres: { type: 'integer', description: 'Metres stated in chat for this item; 0 when no quantity in metres was stated. Never estimate.' },
+          quote: { type: 'string', description: 'The customer’s own words that prove it, short and verbatim (Hindi translated). No surrounding quote marks.' },
+          move: { type: 'string', description: 'What to do, in plain English anyone can follow: start with a verb, at most 14 words, name the product/quantity and when, e.g. "Call today and offer Luscious Satin 2 for the same 18 m".' },
+          owner: { type: 'string', description: 'Who acts: a team role (Stock desk, Dispatch, Sales, Order desk, Pricing), never an invented person.' },
+        },
+        required: ['reason', 'status', 'customer', 'what', 'metres', 'quote', 'move', 'owner'],
+      },
+    },
+    lost_reasons: {
+      type: 'array',
+      description: 'One entry per reason present in lost_business: the pattern behind it and the one fix that stops it repeating.',
+      items: {
+        type: 'object', additionalProperties: false,
+        properties: {
+          reason: { type: 'string', enum: LOST_CATS },
+          pattern: { type: 'string', description: 'What keeps going wrong, in plain English, at most 18 words, naming products/customers.' },
+          action: { type: 'string', description: 'The fix that stops this loss repeating: start with a verb, at most 14 words, plain English. **bold** the lead phrase.' },
+          owner: { type: 'string', description: 'Team role that owns the fix.' },
+        },
+        required: ['reason', 'pattern', 'action', 'owner'],
+      },
+    },
+    lost_headline: { type: 'string', description: 'The one thing to do first, in plain English anyone understands, at most 30 words: **bold** the instruction (start with a verb, name the customer), then one short sentence on why it matters (metres or customers at stake). Empty string if nothing was lost or at risk.' },
     actions_fix: { type: 'array', items: { type: 'string' }, description: 'Fix/protect immediately (problems). **bold** the lead phrase.' },
     actions_win: { type: 'array', items: { type: 'string' }, description: 'Win now — convert the opportunities to revenue. **bold** the lead phrase.' },
     actions_structural: { type: 'array', items: { type: 'string' }, description: 'Structural fixes (30–90 days). **bold** the lead phrase.' },
   },
-  required: ['banner', 'kpis', 'escalations', 'escalation_counts', 'opportunities', 'opportunity_counts', 'groups', 'regions', 'actions_fix', 'actions_win', 'actions_structural'],
+  required: ['banner', 'kpis', 'escalations', 'escalation_counts', 'opportunities', 'opportunity_counts', 'groups', 'regions', 'lost_business', 'lost_reasons', 'lost_headline', 'actions_fix', 'actions_win', 'actions_structural'],
 }
 
 const SYSTEM = `You are an operations + sales analyst for the company. You read captured WhatsApp chats between the company's team and its dealers/customers and produce a categorized management "Customer Chat Review" for leadership.
@@ -121,6 +155,7 @@ Rules:
 - Counts (escalation_counts, opportunity_counts) are CUSTOMERS AFFECTED per category (distinct groups), not message or row counts.
 - For per-group rows: use the EXACT names from the GROUP ACTIVITY table, one row each; pick a status colour reflecting the window.
 - Per-region rows: one line per region present, naming the customer(s) behind it.
+- LOST BUSINESS — sales we lost or are about to lose, each tagged with one reason: stock unavailable / delivery timing unsuitable / internal delay (our side) / missed follow-up. "lost" needs the customer cancelling, going elsewhere or the need passing; "at_risk" is a customer still waiting, pushing or frustrated. Only with clear evidence; quantities only as stated. Every row carries a concrete win-back move and a team-role owner. Write this part in short, plain English a new sales person understands: no jargon, no abbreviations.
 - Recommendations in 3 buckets: fix/protect now, win now (convert opportunities), structural (30–90 days).
 - Return your analysis via the required structured schema ONLY.
 

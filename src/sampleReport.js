@@ -153,8 +153,31 @@ const opportunities = [
   { category: 'convert', value: 'Low', account: 'Softzone / Colors', signal: 'Softzone Velvetlike discontinued → 2.8+2.2 accepted; Colors Wigan → offer alternative to save' },
 ]
 
+// Demo lost business: the AI tags each row with a reason and lost / at_risk.
+const lostBusiness = [
+  { reason: 'stock', status: 'lost', customer: 'Deep Curtains', what: 'Sophisticated Jacquard 44 + Cocoon 24, main + sheet + Metallic Muse', metres: 0, quote: 'No stock for 4-5 weeks, cancel the main and sheet', move: 'Call today and offer Maharaja-10 (in stock) for the main fabric', owner: 'Sales, Telangana' },
+  { reason: 'stock', status: 'lost', customer: 'Kapaas', what: 'Signature Velvet 3007, **18 m**', metres: 18, quote: 'Not in stock? Then leave it, will take another brand', move: 'Offer Velvetlike 07 for the same 18 m, dispatch today', owner: 'Stock desk' },
+  { reason: 'delivery', status: 'lost', customer: 'Instyle CLT', what: 'Softweave-5 for a site install, **45 m**', metres: 45, quote: 'Needed by Friday, Monday dispatch is no use, we will manage locally', move: 'Call and offer air delivery or Noida pickup for their next site order', owner: 'Dispatch' },
+  { reason: 'delay', status: 'lost', customer: 'SKD', what: 'Order blocked two days by portal errors, **60 m**', metres: 60, quote: 'Server error since yesterday, placed it elsewhere', move: 'Call, say sorry and take their next order on phone', owner: 'Order desk' },
+  { reason: 'followup', status: 'lost', customer: 'Gagan Furnishing', what: 'Rate enquiry for Linen Legacy, **32 m**', metres: 32, quote: 'Asked rate 3 days back, no reply, order given to other dealer', move: 'Send the rate today and ask what they need next', owner: 'Sales, Hyderabad' },
+  { reason: 'stock', status: 'at_risk', customer: 'Colors', what: 'Wigan Sr.22, discontinued, **25 m**', metres: 25, quote: 'Material discontinued? Any possibility to get from dealers?', move: 'Send a photo of the closest shade in stock today', owner: 'Stock desk' },
+  { reason: 'stock', status: 'at_risk', customer: 'KVT Furnishings', what: 'Wigan balance, ETA slipped to 15-Sept', metres: 0, quote: 'Website shows August, portal shows 15-Sept. Customer is waiting', move: 'Give one firm date in writing and offer an in-stock option', owner: 'Stock desk' },
+  { reason: 'delivery', status: 'at_risk', customer: 'MO Designs', what: 'Linen Legacy sr-18, **300 m**, ETA 2-3 weeks', metres: 300, quote: 'Need 300 m, how soon can you give?', move: 'Book the first lot today and give them delivery dates', owner: 'Dispatch' },
+  { reason: 'delivery', status: 'at_risk', customer: 'Odds and Ends', what: 'PO-531560, urgent from Tarapur', metres: 0, quote: 'Very urgent, dispatch today, need it tomorrow', move: 'Dispatch today and send the LR copy by 6 pm', owner: 'Dispatch' },
+  { reason: 'delay', status: 'at_risk', customer: 'Sham Emp', what: 'Delicate Sheers by air, **164 m**', metres: 164, quote: 'Sir still waiting', move: 'Get the mill to confirm today and send the dispatch date', owner: 'Order desk' },
+  { reason: 'delay', status: 'at_risk', customer: 'Ganpati Exc', what: 'Bible of Texture-14 project, **136 m**, waiting on a 5% discount', metres: 136, quote: 'Allow project discount 5% and punch this order', move: 'Approve the 5% discount today and book the order', owner: 'Pricing' },
+  { reason: 'followup', status: 'at_risk', customer: 'Caliber Group', what: 'Order on available stock, **110 m**', metres: 110, quote: 'Pls confirm the order, stock is available, this enquiry was done 2 days before also', move: 'Confirm and book the 110 m before noon', owner: 'Sales, Hyderabad' },
+  { reason: 'followup', status: 'at_risk', customer: 'HomeStore / Orchid', what: 'Price list + HSN for 6 new books', metres: 0, quote: 'Need price list and samples for the 6 new books', move: 'Send the price list today and courier the sample books', owner: 'Sales, Hyderabad' },
+]
+const lostReasons = [
+  { reason: 'stock', pattern: 'We say "no stock" (Wigan, Signature Velvet) but do not offer anything else.', action: '**Offer an in-stock option** with every no-stock reply.', owner: 'Stock desk' },
+  { reason: 'delivery', pattern: 'Customers with a site date (Instyle, MO Designs) cannot wait for normal dispatch.', action: '**Offer air, pickup or part delivery** when a customer gives a date.', owner: 'Dispatch' },
+  { reason: 'delay', pattern: 'Orders wait on us: portal errors, mill replies and discount approvals.', action: '**Approve discounts the same day** and take orders on phone when the portal is down.', owner: 'Order desk' },
+  { reason: 'followup', pattern: 'Rate and price-list questions wait 2-3 days, so the order goes to another dealer.', action: '**Reply to every rate or stock question the same day**, even just with a time.', owner: 'Sales' },
+]
+
 function build() {
-  const rv = regionView({ groups, escalations, opportunities, aiRegions: SAMPLE_REGION_READ, ai: true, regionFor: sampleRegion })
+  const rv = regionView({ groups, escalations, opportunities, lost: lostBusiness, aiRegions: SAMPLE_REGION_READ, ai: true, regionFor: sampleRegion })
   const data = {
     title: 'Customer Chat Review (SAMPLE)',
     subtitle: 'Sample report for email/format testing · not from live data',
@@ -165,6 +188,7 @@ function build() {
       { value: '~554', label: 'Messages (1d)' },
       { value: '28', label: 'Orders processed', cls: 'green' },
       { value: String(SAMPLE_REQUESTS.open.length), label: 'Open requests (customers waiting)', cls: 'amber' },
+      { value: '5', label: 'Customers lost', cls: 'red' },
       { value: '12', label: 'Portal/QR/mapping outage', cls: 'red' },
       { value: '12', label: 'Stock-out / discontinued', cls: 'amber' },
       { value: '17', label: 'Opportunities to win', cls: 'green' },
@@ -178,6 +202,7 @@ function build() {
     regions: rv.regions,
     orders: orderView(SAMPLE_ORDERS),
     requests: SAMPLE_REQUESTS,
+    lost: { rows: rv.lost, reasons: lostReasons, headline: '**Reply to every customer the same day.** Slow replies already lost Gagan and SKD, and 8 customers with 735 m of orders are waiting on us right now.' },
     escalations: rv.escalations,
     escalationCounts: [{ category: 'other', count: 13 }, { category: 'stock', count: 12 }, { category: 'dispatch', count: 8 }, { category: 'quality', count: 3 }],
     opportunities: rv.opportunities,

@@ -23,6 +23,7 @@ const T = {
   ink: '#14202a', ink2: '#3d4a55', muted: '#66727d', faint: '#8d97a0',
   accent: '#0f7a84',
   ordMast: '#0d3324', ordSoft: '#a7c9b8', ordLine: '#2a5443',
+  lostMast: '#3a1512', lostSoft: '#dcb3ac', lostLine: '#5e2a24',
   sans: `"Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif`,
   display: `"Segoe UI Variable Display","Segoe UI",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif`,
 }
@@ -54,6 +55,14 @@ const OPP_CATS = [
   { key: 'newcollection', title: '③ New-Collection / Assortment Expansion' },
   { key: 'onboarding', title: '④ New-Customer / Onboarding (channel growth)' },
   { key: 'convert', title: '⑤ Convert & Save (available-but-unconfirmed + substitution)' },
+]
+// Lost business: the four reasons, in the order the report reads them.
+// Lost business: the four reasons, named the way a sales person would say them.
+const LOST_CATS = [
+  { key: 'stock', title: 'No stock', sub: 'Item not available or discontinued', tone: 'amber' },
+  { key: 'delivery', title: 'Delivery too late', sub: 'Our date did not suit them', tone: 'blue' },
+  { key: 'delay', title: 'We were slow', sub: 'Approval, portal or dispatch held it up', tone: 'purple' },
+  { key: 'followup', title: 'No follow-up', sub: 'They asked, nobody came back', tone: 'red' },
 ]
 const OPP_MIX = { bulk: 'Bulk / Project high-value', convert: 'Convert & save', newcollection: 'New-collection / assortment', onboarding: 'New-customer / onboarding', deal: 'Deal-at-close (discount)' }
 const sevTone = (s) => (String(s).toLowerCase().startsWith('h') ? 'red' : 'amber')
@@ -204,6 +213,53 @@ table.rt{width:100%;border-collapse:collapse;font-size:14px}
 .rt td.pby{color:${T.muted};font-size:13.5px}
 .rt tr.dayrow td{background:${TONE.green.tint};border-left:3px solid ${TONE.green.solid};padding:8px 12px;font-weight:600;font-size:13.5px;color:${TONE.green.text};border-bottom:0}
 .rt tr.dayrow td span{font-weight:400;color:${T.muted};margin-left:8px}
+/* lost business: one oxblood panel split into gone and still saveable, the first move, then the three moves for today, the reasons ranked, and who to call */
+.oh.lb{background:${T.lostMast};display:block;padding:0}
+.lbs{display:-ms-flexbox;display:flex;-ms-flex-wrap:wrap;flex-wrap:wrap}
+.lbc{width:50%;padding:28px 28px 24px}
+.lbc + .lbc{border-left:1px solid ${T.lostLine}}
+.lbk{font-size:14px;font-weight:600}
+.lbc .big{margin-top:8px}
+.lbc .big span{font-family:${T.sans};font-size:16px;font-weight:400;letter-spacing:0;color:${T.lostSoft};margin-left:12px}
+.lbc .cap{color:${T.lostSoft};font-size:14px}
+.lbc .cap b{color:#ffffff;font-weight:600}
+.lbd{border-top:1px solid ${T.lostLine};padding:24px 28px}
+.lbh{font-size:14px;font-weight:600;color:${TONE.amber.mast}}
+.lbt{font-family:${T.display};font-size:22px;line-height:1.4;font-weight:400;color:#ffffff;margin-top:8px;max-width:880px;text-wrap:pretty}
+.lbt b{color:#ffffff;font-weight:600}
+.oh.lb .age{width:auto;margin:0;padding:20px 28px 24px;border-top:1px solid ${T.lostLine}}
+.oh.lb .ageh,.oh.lb .agek{color:${T.lostSoft}}
+.tm{display:-ms-flexbox;display:flex;-ms-flex-wrap:wrap;flex-wrap:wrap;margin:12px -8px 0}
+.tmc{width:33.333%;padding:0 8px 16px}
+.tmt{height:100%;border:1px solid ${T.line};border-top:3px solid ${TONE.green.solid};background:${T.sheet};padding:16px 20px 20px}
+.tmn{font-family:${T.display};font-size:30px;line-height:1;font-weight:300;color:${TONE.green.solid}}
+.tma{font-size:16px;line-height:1.4;font-weight:600;color:${T.ink};margin-top:12px}
+.tmw{font-size:14px;color:${T.ink2};margin-top:8px}
+.tmg{display:inline-block;margin-top:12px;font-size:13.5px;font-weight:600;color:${TONE.green.text};background:${TONE.green.tint};border-radius:6px;padding:4px 10px}
+.tmo{font-size:12.5px;color:${T.muted};margin-top:8px}
+.rqh .tot{color:${TONE.green.text};font-weight:600}
+.lrs{display:-ms-flexbox;display:flex;-ms-flex-wrap:wrap;flex-wrap:wrap;margin:12px -8px 0}
+.lrc{width:25%;padding:0 8px 16px}
+.lr{height:100%;background:${T.well};border-top:3px solid;padding:16px 16px 20px}
+.lr .lrn{font-size:16px;font-weight:600;line-height:1.3}
+.lr .lrsub{font-size:12.5px;color:${T.muted};margin-top:2px}
+.lr .top{display:inline-block;font-size:12px;font-weight:600;color:${TONE.red.text};background:${TONE.red.tint};border-radius:6px;padding:2px 8px;margin-left:8px;vertical-align:2px}
+.lr .lrv{font-family:${T.display};font-size:30px;line-height:1.1;font-weight:300;letter-spacing:-.4px;color:${T.ink};margin-top:12px}
+.lr .lrv span{font-family:${T.sans};font-size:13px;font-weight:400;letter-spacing:0;color:${T.muted};margin:0 16px 0 6px}
+.lr .lrm{font-size:13px;color:${T.muted};margin-top:4px}
+.lr .lrl{font-size:12.5px;font-weight:600;color:${T.muted};margin-top:12px}
+.lr .lrp{font-size:13.5px;line-height:1.5;color:${T.ink2};margin-top:12px;padding-top:12px;border-top:1px solid ${T.line}}
+.lr .lrp .lrl{margin:0 0 2px}
+.lr .lra{font-size:13.5px;line-height:1.5;color:${T.ink};margin-top:12px}
+.lr .lra .fx{display:block;font-size:12.5px;font-weight:600;margin-bottom:2px}
+.lr .lro{font-size:12.5px;color:${T.muted};margin-top:8px}
+.lr .lrq{font-size:12.5px;line-height:1.45;color:${TONE.red.text};margin-top:8px}
+.rt td.tx .qt1{display:block;font-size:14px;color:${T.ink2}}
+.rt td.tx .wh{display:block;margin-top:4px;font-size:13px;color:${T.muted}}
+.rt td.mv{color:${T.ink};font-weight:500}
+.rt td.mv .gain{display:inline-block;margin-top:6px;font-size:13px;font-weight:600;border-radius:6px;padding:2px 8px}
+.rt td.mv .own{display:block;margin-top:4px;font-size:12.5px;font-weight:400;color:${T.muted}}
+.lbtop .sec{border-top:0;padding-top:0}
 .nolist{list-style:none;margin-top:8px}
 .nolist li{display:-ms-flexbox;display:flex;-ms-flex-pack:justify;justify-content:space-between;padding:10px 0;border-bottom:1px solid ${T.lineSoft};font-size:14px;color:${T.ink}}
 .nolist li span{color:${T.muted};font-size:13px;white-space:nowrap;margin-left:12px}
@@ -221,6 +277,8 @@ ${toneCss}
   .rcol{width:100%;margin-bottom:20px}
   .oh .ohl{width:100%;padding:0 0 20px}
   .oh .ohr{width:100%;border-left:0;border-top:1px solid ${T.ordLine}}
+  .lrc{width:50%}
+  .tmc{width:100%}
 }
 /* phones — the report is also read inside a ~360px iframe and Outlook mobile */
 @media (max-width:640px){
@@ -276,13 +334,22 @@ ${toneCss}
   .ct td.pc{-ms-flex-order:3;order:3;margin-top:8px}
   .oh.rq .st{width:50%}
   .oh.rq .st:nth-last-child(-n+3){border-bottom:0}
+  .lrc{width:100%}
+  .lbc{width:100%;padding:20px 16px}
+  .lbc + .lbc{border-left:0;border-top:1px solid ${T.lostLine}}
+  .lbd{padding:20px 16px}
+  .oh.lb .age{padding:20px 16px}
+  .lbt{font-size:18px}
+  .lt td.ono{display:none}
+  .lt td.pc{-ms-flex-order:2;order:2}
+  .lt td.mv{-ms-flex-order:5;order:5;width:100%;margin-top:8px;padding:8px 12px;background:${T.well}}
   .rt tr.dayrow{display:block;padding:0;border-bottom:0;margin-top:8px}
   .rt tr.dayrow td{display:block;width:100%;padding:8px 12px}
 }
 @media print{
   body{background:${T.sheet}}
   .sheet{margin:0;box-shadow:none;max-width:none}
-  .mast,.kpi,.b,.pill,.bar,.track,.catrow td,.ainote,.oh,.oid,.cb,.dayrow td,.agebar td,.agek i,.grp td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .mast,.kpi,.b,.pill,.bar,.track,.catrow td,.ainote,.oh,.oid,.cb,.dayrow td,.agebar td,.agek i,.grp td,.lr,.tmt,.tmg,.gain,.top{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .rt tr,.bcell,.rcol,.kpi{page-break-inside:avoid;break-inside:avoid}
 }`
 
@@ -364,6 +431,85 @@ function ordersSection(o, groups) {
     <div class="tw"><table class="rt ot"><thead><tr><th style="width:44px">#</th><th style="width:210px">Order ID</th><th>Customer</th><th style="width:96px">Time</th><th style="width:170px">Posted by</th><th style="width:130px">Status</th></tr></thead><tbody>${body}</tbody></table></div>
   </section>`
   return h
+}
+
+// ---- Lost Business: what is gone, what can still be saved, and exactly what to do today ----
+function lostSection(L, req) {
+  const n = (x) => Number(x || 0).toLocaleString('en-IN')
+  const plural = (k, one, many) => `${n(k)} ${k === 1 ? one : many}`
+  const key = (x) => String(x.customer || '').trim().toLowerCase()
+  const known = new Set(LOST_CATS.map((c) => c.key))
+  const rows = (L.rows || []).map((x) => ({ ...x, reason: known.has(x.reason) ? x.reason : 'delay', status: x.status === 'lost' ? 'lost' : 'at_risk', metres: Number(x.metres) > 0 ? Number(x.metres) : 0 }))
+  const lost = rows.filter((x) => x.status === 'lost'), risk = rows.filter((x) => x.status !== 'lost')
+  const cust = (list) => new Set(list.map(key)).size
+  const metres = (list) => list.reduce((t, x) => t + x.metres, 0)
+  const m = (k) => `${n(k)} m`
+  const cat = (r) => LOST_CATS.find((c) => c.key === r)
+  const byMetres = (list) => [...list].sort((a, b) => b.metres - a.metres)
+  const where = (x) => (x.regionLabel ? `<span class="rgt"><span class="rdot" style="background:${esc(x.regionColor)}"></span>${esc(x.regionLabel)}</span>` : '')
+  // reasons ranked by customers hit, so the biggest cause reads first
+  const cats = LOST_CATS.map((c, i) => {
+    const r = rows.filter((x) => x.reason === c.key), rl = r.filter((x) => x.status === 'lost'), rr = r.filter((x) => x.status !== 'lost')
+    return { ...c, i, lost: cust(rl), risk: cust(rr), all: cust(r), mLost: metres(rl), mRisk: metres(rr), read: (L.reasons || []).find((x) => x.reason === c.key) }
+  }).sort((a, b) => b.all - a.all || a.i - b.i)
+
+  let h = `<section class="sec"><h2>Lost Business</h2>`
+  if (!rows.length) return h + `<div class="nodata">No business was lost or put at risk in this window.</div></section>`
+
+  // 1. the panel: gone on the left, still saveable on the right, then the one thing to do first
+  const shown = cats.filter((c) => c.all), total = shown.reduce((t, c) => t + c.all, 0)
+  const half = (label, tone, k, unit, line1, line2) => `<div class="lbc"><div class="lbk" style="color:${TONE[tone].mast}">${label}</div>
+      <div class="big" style="color:${TONE[tone].mast}">${n(k)}<span>${unit}</span></div><div class="cap">${line1}${line2 ? `<br>${line2}` : ''}</div></div>`
+  h += `<div class="oh lb"><div class="lbs">
+      ${half('Lost', 'red', cust(lost), cust(lost) === 1 ? 'customer' : 'customers', 'Cancelled or bought from someone else', metres(lost) ? `<b>${m(metres(lost))}</b> of orders gone` : '')}
+      ${half('Can still be saved', 'green', cust(risk), cust(risk) === 1 ? 'customer' : 'customers', 'Waiting on us right now', metres(risk) ? `<b>${m(metres(risk))}</b> still in play, act today` : '')}
+    </div>
+    ${L.headline ? `<div class="lbd"><div class="lbh">Do this first</div><div class="lbt">${md(L.headline)}</div></div>` : ''}
+    <div class="age"><div class="ageh">Why we are losing it, by customers</div>
+      <table class="agebar" role="presentation"><tr>${shown.map((c) => `<td width="${Math.round((c.all / total) * 100)}%" style="width:${(c.all / total) * 100}%;background:${TONE[c.tone].mast}" bgcolor="${TONE[c.tone].mast}"></td>`).join('')}</tr></table>
+      <div class="agek">${shown.map((c) => `<span><i style="background:${TONE[c.tone].mast}"></i>${esc(c.title)}<b>${n(c.all)}</b></span>`).join('')}</div></div>
+  </div>`
+
+  // 2. the three moves for today: the biggest saveable orders, then the biggest win-backs
+  const top = [...byMetres(risk), ...byMetres(lost)].filter((x, i, a) => a.findIndex((y) => key(y) === key(x)) === i).slice(0, 3)
+  const topM = metres(top)
+  h += `<div class="rqh">Your ${top.length === 1 ? 'move' : `${top.length} moves`} for today${topM ? `<span class="tot">${m(topM)} on the table</span>` : ''}</div>
+    <div class="tm">${top.map((x, i) => `<div class="tmc"><div class="tmt">
+      <div class="tmn">${i + 1}</div>
+      <div class="tma">${md(x.move)}</div>
+      <div class="tmw">${esc(x.customer)}${where(x)}</div>
+      ${x.metres ? `<span class="tmg">${x.status === 'lost' ? 'Wins back' : 'Saves'} ${m(x.metres)}</span>` : ''}
+      ${x.owner ? `<div class="tmo">Owner: ${esc(x.owner)}</div>` : ''}
+    </div></div>`).join('')}</div>`
+
+  // 3. why we lose it: one card per reason, biggest first, each with its fix
+  h += `<div class="rqh">Why we are losing it<span>biggest reason first</span></div>
+    <div class="lrs">${cats.map((c, i) => {
+    const ms = [c.mLost && `${m(c.mLost)} lost`, c.mRisk && `${m(c.mRisk)} can be saved`].filter(Boolean).join(', ')
+    const live = c.key === 'followup' && req && req.overdue ? `<div class="lrq">Right now ${plural(req.overdue, 'customer has', 'customers have')} had no answer for over ${req.days} days</div>` : ''
+    return `<div class="lrc"><div class="lr" style="border-top-color:${TONE[c.tone].solid}">
+      <div class="lrn" style="color:${TONE[c.tone].text}">${esc(c.title)}${i === 0 && c.all ? '<span class="top">Biggest reason</span>' : ''}</div><div class="lrsub">${esc(c.sub)}</div>
+      <div class="lrv">${n(c.lost)}<span>lost</span>${n(c.risk)}<span>can be saved</span></div>
+      ${ms ? `<div class="lrm">${esc(ms)}</div>` : ''}
+      ${c.read ? `<div class="lrp"><div class="lrl">What is going wrong</div>${md(c.read.pattern)}</div><div class="lra"><span class="fx" style="color:${TONE[c.tone].text}">The fix</span>${md(c.read.action)}</div><div class="lro">Owner: ${esc(c.read.owner)}</div>` : c.all ? '' : '<div class="lrp">Nothing lost this way</div>'}
+      ${live}
+    </div></div>`
+  }).join('')}</div>`
+
+  // 4. who to call: saveable first (still winnable), then lost; biggest order first
+  let body = '', i = 0
+  for (const [list, t, label, sub] of [[risk, 'amber', 'Can still be saved, call today', 'waiting on us'], [lost, 'red', 'Lost, win them back', 'gone this time']]) {
+    if (!list.length) continue
+    body += `<tr class="grp g-${t}"><td colspan="5">${esc(label)}<span>${plural(cust(list), 'customer', 'customers')} ${esc(sub)}</span></td></tr>`
+    body += byMetres(list).map((x) => {
+      const c = cat(x.reason), saved = x.status !== 'lost'
+      const gain = x.metres ? `<span class="gain" style="color:${TONE[saved ? 'green' : 'red'].text};background:${TONE[saved ? 'green' : 'red'].tint}">${saved ? 'Saves' : 'Wins back'} ${m(x.metres)}</span>` : ''
+      return `<tr><td class="ono">${++i}</td><td class="acc">${esc(x.customer)}${where(x)}</td><td class="pc">${pill(c.tone, c.title)}</td><td class="tx">${x.quote ? `<span class="qt1">“${esc(String(x.quote).replace(/^["“”']+|["“”']+$/g, ''))}”</span>` : ''}<span class="wh">${md(x.what)}</span></td><td class="mv">${md(x.move)}${gain ? `<br>${gain}` : ''}${x.owner ? `<span class="own">Owner: ${esc(x.owner)}</span>` : ''}</td></tr>`
+    }).join('')
+  }
+  h += `<div class="rqh">Who to call<span>${plural(cust(rows), 'customer', 'customers')}</span></div>
+    <div class="tw"><table class="rt lt"><thead><tr><th style="width:44px">#</th><th style="width:190px">Customer</th><th style="width:140px">Why</th><th>What they said</th><th style="width:300px">What to do</th></tr></thead><tbody>${body}</tbody></table></div>`
+  return h + `</section>`
 }
 
 // ---- Open Requests: who is waiting (up to 15 days) and who was closed today ----
@@ -456,6 +602,9 @@ function buildBody(d) {
   }
   h += `</header>
 <main class="body">`
+
+  // ---- Lost Business: first thing read, it is where money leaves ----
+  if (hasAI && d.lost) h += `<div class="lbtop">${lostSection(d.lost, d.requests)}</div>`
 
   // ---- banner ----
   if (hasAI && d.banner?.length) {

@@ -38,7 +38,7 @@ const regionColor = (key) => (REGIONS[ORDER[key]] || REGIONS[0]).color
 //   groups: [{ group, msgs, is_group?, customer?, ... }]  escalations/opportunities: [{ account, ... }]
 //   customer: the customer posted in the window (default: any group with messages). A group is one customer.
 //   aiRegions: [{ region, summary }]  regionFor: name -> region key (default: from the name prefix)
-function regionView({ groups = [], escalations = [], opportunities = [], aiRegions = [], ai = false, regionFor = regionOf } = {}) {
+function regionView({ groups = [], escalations = [], opportunities = [], lost = [], aiRegions = [], ai = false, regionFor = regionOf } = {}) {
   const norm = (x) => String(x || '').trim().toLowerCase()
   const outGroups = groups.map((g) => {
     if (g.is_group === false) return { ...g, customer: false, region: 'direct', regionLabel: 'Direct chats', regionColor: '#8a939c' } // no region
@@ -46,7 +46,7 @@ function regionView({ groups = [], escalations = [], opportunities = [], aiRegio
     const customer = g.customer === undefined ? g.msgs > 0 : !!g.customer
     return { ...g, customer, region: k, regionLabel: regionLabel(k), regionColor: regionColor(k) }
   }).sort((x, y) => regionOrder(x.region) - regionOrder(y.region) || y.msgs - x.msgs)
-  const tag = (rows) => (rows || []).map((r) => { const k = regionFor(r.account); return { ...r, region: k, regionLabel: regionLabel(k), regionColor: regionColor(k) } })
+  const tag = (rows) => (rows || []).map((r) => { const k = regionFor(r.account ?? r.customer); return { ...r, region: k, regionLabel: regionLabel(k), regionColor: regionColor(k) } })
   const esc = tag(escalations), opp = tag(opportunities)
   // Escalation/opportunity counts are distinct accounts, like the category counts.
   const accounts = (rows, key) => new Set(rows.filter((r) => r.region === key).map((r) => norm(r.account))).size
@@ -60,7 +60,7 @@ function regionView({ groups = [], escalations = [], opportunities = [], aiRegio
       summary: summaries.get(r.key) || '',
     }
   }).filter((r) => r.groups)
-  return { groups: outGroups, regions, customers: outGroups.filter((g) => g.customer).length, escalations: esc, opportunities: opp }
+  return { groups: outGroups, regions, customers: outGroups.filter((g) => g.customer).length, escalations: esc, opportunities: opp, lost: tag(lost) }
 }
 
 // One paragraph the AI reads so its analysis can speak in regions.

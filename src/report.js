@@ -78,7 +78,7 @@ async function generateReport({ ids, days = null, ai = false, generatedAt = Date
       const a = aiByName.get(norm(g.name))
       return { group: g.name, msgs: g.msgs, is_group: g.is_group, customer: g.customer, statusCls: a?.status_class, statusLabel: a?.status_label, concern: a?.concern }
     }),
-    escalations: aidata?.escalations, opportunities: aidata?.opportunities, aiRegions: aidata?.regions, ai: aiOk,
+    escalations: aidata?.escalations, opportunities: aidata?.opportunities, lost: aidata?.lost_business, aiRegions: aidata?.regions, ai: aiOk,
   })
   const groups = rv.groups
 
@@ -98,7 +98,9 @@ async function generateReport({ ids, days = null, ai = false, generatedAt = Date
 
   if (aiOk) {
     data.banner = aidata.banner
-    data.kpis = [...baseKpis, ...(aidata.kpis || []).map((k) => ({ value: k.value, label: k.label, cls: k.tone }))]
+    const lostN = new Set(rv.lost.filter((x) => x.status === 'lost').map((x) => norm(x.customer))).size
+    data.kpis = [...baseKpis, ...(rv.lost.length ? [{ value: String(lostN), label: 'Customers lost', cls: 'red' }] : []), ...(aidata.kpis || []).map((k) => ({ value: k.value, label: k.label, cls: k.tone }))]
+    data.lost = { rows: rv.lost, reasons: aidata.lost_reasons || [], headline: aidata.lost_headline || '' }
     data.escalations = rv.escalations
     data.escalationCounts = aidata.escalation_counts
     data.opportunities = rv.opportunities
