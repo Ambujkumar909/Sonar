@@ -7,7 +7,7 @@
 // =============================================================
 const Anthropic = require('@anthropic-ai/sdk')
 const { buildTranscript } = require('./chatExport')
-const { REGIONS, regionOf, regionLabel, PROMPT_NOTE } = require('./regions')
+const { REGIONS, regionOf, regionLabel, PROMPT_NOTE, MARKETS } = require('./regions')
 
 const isConfigured = () => !!process.env.ANTHROPIC_API_KEY
 const MAX_TRANSCRIPT_CHARS = 300_000
@@ -162,9 +162,9 @@ Rules:
 ${PROMPT_NOTE}`
 
 // groupActivity: [{name, msgs}] from SQL (authoritative counts)
-async function analyze({ ids, days = null, generatedAt = Date.now(), groupActivity = [] } = {}) {
+async function analyze({ ids, days = null, generatedAt = Date.now(), groupActivity = [], market } = {}) {
   if (!isConfigured()) throw new Error('ANTHROPIC_API_KEY is not set on the server')
-  const { text: transcript, messages, truncated } = await buildTranscript({ ids, days, cap: MAX_TRANSCRIPT_CHARS, generatedAt })
+  const { text: transcript, messages, truncated } = await buildTranscript({ ids, days, cap: MAX_TRANSCRIPT_CHARS, generatedAt, market })
   if (!messages) return { data: null, empty: true }
 
   const activityTable = groupActivity.length
@@ -180,7 +180,7 @@ async function analyze({ ids, days = null, generatedAt = Date.now(), groupActivi
     system: SYSTEM,
     messages: [{
       role: 'user',
-      content: `Analyze these captured WhatsApp chats and produce the categorized Customer Chat Review.${truncated ? ' (Transcript truncated to the most recent messages within the size limit.)' : ''}\n\n${activityTable}\n\nTRANSCRIPT:\n${transcript}`,
+      content: `Analyze these captured WhatsApp chats and produce the categorized Customer Chat Review.${MARKETS[market] ? ` This report covers the ${MARKETS[market]} market only; every group below belongs to it.` : ''}${truncated ? ' (Transcript truncated to the most recent messages within the size limit.)' : ''}\n\n${activityTable}\n\nTRANSCRIPT:\n${transcript}`,
     }],
   })
   const msg = await stream.finalMessage()

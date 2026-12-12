@@ -100,7 +100,15 @@ async function init() {
     id BIGSERIAL PRIMARY KEY, email TEXT UNIQUE, label TEXT,
     enabled INT DEFAULT 1, created_by TEXT, created_at BIGINT
   );
+  ALTER TABLE reports ADD COLUMN IF NOT EXISTS market TEXT;
+  ALTER TABLE report_emails ADD COLUMN IF NOT EXISTS market TEXT;
+  ALTER TABLE report_emails DROP CONSTRAINT IF EXISTS report_emails_email_key;
+  CREATE UNIQUE INDEX IF NOT EXISTS report_emails_email_market ON report_emails (email, market);
   `)
+  // One email list per market. Recipients from before the split go on both lists (once).
+  await q(`INSERT INTO report_emails (email,label,enabled,created_by,created_at,market)
+    SELECT email,label,enabled,created_by,created_at,'other' FROM report_emails WHERE market IS NULL ON CONFLICT DO NOTHING`)
+  await q(`UPDATE report_emails SET market='hyd' WHERE market IS NULL`)
 }
 
 module.exports = {
@@ -305,20 +313,21 @@ module.exports = {
   },
 
   // ---- saved AI reports (stored snapshots — generate once, reuse) ----
-  saveReport: async (r) => (await one(`INSERT INTO reports (created_at,created_by,window_days,msg_count,chat_count,html)
-      VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
-    [Date.now(), r.created_by || '', r.window_days || 0, r.msg_count || 0, r.chat_count || 0, r.html])).id,
-  listReports: (limit = 100) => all(`SELECT id, created_at, created_by, window_days, msg_count, chat_count FROM reports ORDER BY id DESC LIMIT $1`, [limit]),
+  saveReport: async (r) => (await one(`INSERT INTO reports (created_at,created_by,window_days,msg_count,chat_count,html,market)
+      VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+    [Date.now(), r.created_by || '', r.window_days || 0, r.msg_count || 0, r.chat_count || 0, r.html, r.market || null])).id,
+  listReports: (limit = 100) => all(`SELECT id, created_at, created_by, window_days, msg_count, chat_count, market FROM reports ORDER BY id DESC LIMIT $1`, [limit]),
   getReport: (id) => one(`SELECT * FROM reports WHERE id=$1`, [id]),
   deleteReport: (id) => q(`DELETE FROM reports WHERE id=$1`, [id]),
 
   // ---- report email recipients (who the daily report is mailed to) ----
-  listReportEmails: () => all(`SELECT id, email, label, enabled, created_by, created_at FROM report_emails ORDER BY email ASC`),
-  listEnabledReportEmails: () => all(`SELECT email FROM report_emails WHERE enabled=1 ORDER BY email ASC`),
-  addReportEmail: async (email, label, by) => (await one(
-    `INSERT INTO report_emails (email,label,enabled,created_by,created_at) VALUES ($1,$2,1,$3,$4)
-     ON CONFLICT (email) DO UPDATE SET label=EXCLUDED.label RETURNING id`,
-    [email, label || '', by || '', Date.now()])).id,
+  // Each market (hyd / other) has its own list.
+  listReportEmails: (market) => all(`SELECT id, email, label, enabled, created_by, created_at, market FROM report_emails WHERE market=$1 ORDER BY email ASC`, [market]),
+  listEnabledReportEmails: (market) => all(`SELECT email FROM report_emails WHERE enabled=1 AND market=$1 ORDER BY email ASC`, [market]),
+  addReportEmail: async (email, label, by, market) => (await one(
+    `INSERT INTO report_emails (email,label,enabled,created_by,created_at,market) VALUES ($1,$2,1,$3,$4,$5)
+     ON CONFLICT (email, market) DO UPDATE SET label=EXCLUDED.label RETURNING id`,
+    [email, label || '', by || '', Date.now(), market])).id,
   setReportEmailEnabled: (id, enabled) => q(`UPDATE report_emails SET enabled=$2 WHERE id=$1`, [id, enabled ? 1 : 0]),
   deleteReportEmail: (id) => q(`DELETE FROM report_emails WHERE id=$1`, [id]),
 

@@ -219,9 +219,9 @@ function renderFeed() {
 /* ---------- REPORTS ---------- */
 async function renderReports() {
   const frame = $('#reportFrame'); if (!frame) return
-  const daysSel = $('#reportDays'), dl = $('#reportDownload'), aiBtn = $('#reportAi'), metricsBtn = $('#reportMetrics'), status = $('#reportStatus')
+  const daysSel = $('#reportDays'), mktSel = $('#reportMarket'), dl = $('#reportDownload'), aiBtn = $('#reportAi'), metricsBtn = $('#reportMetrics'), status = $('#reportStatus')
   const admin = isAdminish()
-  const win = () => { const d = daysSel && daysSel.value; return d && d !== 'all' ? '&days=' + encodeURIComponent(d) : '' }
+  const win = () => { const d = daysSel && daysSel.value, m = mktSel && mktSel.value; return (d && d !== 'all' ? '&days=' + encodeURIComponent(d) : '') + (m ? '&market=' + encodeURIComponent(m) : '') }
   const syncDownload = () => { if (dl) dl.href = '/api/report/chats?download=1' + win() } // top download = raw chat data (no API)
   const viewMetrics = () => { if (status) status.textContent = ''; frame.src = '/api/report?t=' + Date.now() + win(); syncDownload() }
 
@@ -243,15 +243,16 @@ async function renderReports() {
   if (!frame.dataset.fitBound) { frame.dataset.fitBound = '1'; window.addEventListener('resize', fitFrame) }
   if (metricsBtn) metricsBtn.onclick = viewMetrics
   if (daysSel) daysSel.onchange = viewMetrics
+  if (mktSel) mktSel.onchange = viewMetrics
 
   const savedCard = $('#savedReportsCard'); if (savedCard) savedCard.style.display = admin ? '' : 'none'
   if (aiBtn) {
     aiBtn.style.display = admin ? '' : 'none'
     aiBtn.onclick = async () => {
-      if (!confirm('Generate an AI report for the selected window?\n\nIt takes about a minute. The report is saved under "Saved AI reports" below, where you can open or download it any time.')) return
+      if (!confirm('Generate an AI report for ' + (mktSel && mktSel.value ? mktSel.options[mktSel.selectedIndex].text : 'all markets') + ', selected window?\n\nIt takes about a minute. The report is saved under "Saved AI reports" below, where you can open or download it any time.')) return
       status.dataset.busy = '1'; status.textContent = 'Generating AI report… this can take up to a minute.'; aiBtn.disabled = true
       try {
-        const r = await post('/reports?days=' + encodeURIComponent(daysSel.value || 'all'), {})
+        const r = await post('/reports?days=' + encodeURIComponent(daysSel.value || 'all') + (mktSel && mktSel.value ? '&market=' + encodeURIComponent(mktSel.value) : ''), {})
         status.dataset.busy = ''
         if (r && r.ok && r.id) { status.textContent = ''; await loadSavedReports(); frame.src = '/api/reports/' + r.id + '?t=' + Date.now(); toast('AI report generated & saved') }
         else { status.textContent = ''; toast((r && r.error) || 'Generation failed', 'err') }
@@ -266,9 +267,10 @@ async function loadSavedReports() {
   const el = $('#savedReportsTable'); if (!el) return
   const r = await api('/reports'); if (!r || !r.ok) return
   const rows = r.reports || []
-  el.innerHTML = `<thead><tr><th>Generated</th><th>Window</th><th>Msgs</th><th>By</th><th></th></tr></thead><tbody>${
+  el.innerHTML = `<thead><tr><th>Generated</th><th>Market</th><th>Window</th><th>Msgs</th><th>By</th><th></th></tr></thead><tbody>${
     rows.length ? rows.map(x => `<tr>
       <td style="white-space:nowrap">${fmtTime(x.created_at)}</td>
+      <td>${esc(MARKET_LABEL[x.market] || 'All markets')}</td>
       <td>${x.window_days ? 'Last ' + x.window_days + 'd' : 'All'}</td>
       <td>${x.msg_count}</td>
       <td>${esc(x.created_by || '')}</td>
@@ -276,7 +278,7 @@ async function loadSavedReports() {
         <button class="btn" data-act="viewreport" data-id="${x.id}">View</button>
         <a class="btn" href="/api/reports/${x.id}?download=1" aria-label="Download" title="Download">${ic('download')}</a>
         <button class="btn danger" data-act="delreport" data-id="${x.id}" aria-label="Delete" title="Delete">${ic('trash')}</button>
-      </td></tr>`).join('') : '<tr><td colspan="5"><div class="empty">No AI reports yet — click "Generate AI report".</div></td></tr>'}</tbody>`
+      </td></tr>`).join('') : '<tr><td colspan="6"><div class="empty">No AI reports yet — click "Generate AI report".</div></td></tr>'}</tbody>`
 }
 window.viewReport = (id) => { const f = $('#reportFrame'); if (f) f.src = '/api/reports/' + id + '?t=' + Date.now() }
 window.delReport = async (id) => {
@@ -286,9 +288,24 @@ window.delReport = async (id) => {
   toast('Report deleted'); loadSavedReports()
 }
 
+/* ---------- MARKETS: Hyderabad and AP & Telangana each have their own report, list and schedule ---------- */
+const MARKET_LABEL = { hyd: 'Hyderabad', other: 'AP & Telangana' }
+const FREQ_LABEL = (n) => ({ 1: 'every day', 3: 'every 3 days', 7: 'weekly', 30: 'monthly', 365: 'yearly' }[n] || `every ${n} days`)
+function bindMarketSwitch(id, key, onChange) {
+  const el = $(id); if (!el) return
+  const cur = state[key] || 'hyd'
+  el.querySelectorAll('.seg').forEach((b) => {
+    const on = b.dataset.m === cur
+    b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on))
+    b.onclick = () => { if (state[key] !== b.dataset.m) { state[key] = b.dataset.m; onChange() } }
+  })
+}
+
 /* ---------- EMAIL REPORTS ---------- */
 async function renderEmails() {
-  const r = await api('/report-emails')
+  bindMarketSwitch('#emailMarket', 'emailMarket', renderEmails)
+  const market = state.emailMarket || 'hyd', name = MARKET_LABEL[market]
+  const r = await api('/report-emails?market=' + market)
   if (!r || !r.ok) return
   const s = r.schedule || {}
   const smtp = s.smtpConfigured
@@ -296,9 +313,9 @@ async function renderEmails() {
     : `<span class="pill" style="font-size:11.5px"><span class="dot bad"></span>Email not configured — contact your administrator</span>`
   $('#scheduleCard').innerHTML = `
     <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
-      <div><h3 style="margin:0">Daily report schedule</h3>
+      <div><h3 style="margin:0">${esc(name)} report schedule</h3>
         <div style="font-size:13px;color:var(--ink-soft);margin-top:4px">
-          ${s.enabled ? `Runs daily at <b>${esc(s.timesLabel || '')}</b> (${esc(s.tz)}). Each run covers the last 24 hours. Next: <b>${esc(s.nextRunLabel || '—')}</b>` : 'Scheduler is <b>disabled</b>.'}
+          ${s.enabled ? `Runs ${esc(FREQ_LABEL(s.intervalDays))} at <b>${esc(s.timesLabel || '')}</b> (${esc(s.tz)}). Each run covers the last ${s.windowDays === 1 ? '24 hours' : s.windowDays + ' days'}. Next: <b>${esc(s.nextRunLabel || '—')}</b>` : `The ${esc(name)} schedule is <b>off</b>. Turn it on under Scheduler.`}
         </div>
         <div style="margin-top:8px">${smtp}</div>
       </div>
@@ -322,12 +339,13 @@ async function renderEmails() {
         <button class="btn" data-act="toggleemail" data-id="${e.id}" data-on="${e.enabled ? 0 : 1}">${e.enabled ? 'Disable' : 'Enable'}</button>
         <button class="btn danger" data-act="delemail" data-id="${e.id}">Remove</button>
       </td></tr>`).join('')
-    : '<tr><td colspan="4"><div class="empty">No recipients yet — add an email above. The daily report is saved regardless, but only emailed to enabled recipients.</div></td></tr>'}</tbody>`
+    : `<tr><td colspan="4"><div class="empty">No recipients for the ${esc(name)} report yet. Add an email above.</div></td></tr>`}</tbody>`
+  const addBtn = $('#addEmailBtn'); if (addBtn) addBtn.innerHTML = ic('plus') + 'Add to ' + esc(name)
 }
 $('#addEmailBtn').onclick = async () => {
   const email = $('#emailAddr').value.trim(), label = $('#emailLabel').value.trim()
   if (!email) return toast('Enter an email')
-  const r = await post('/report-emails', { email, label })
+  const r = await post('/report-emails', { email, label, market: state.emailMarket || 'hyd' })
   if (r && r.ok === false) return toast(r.error || 'Could not add', 'err')
   $('#emailAddr').value = ''; $('#emailLabel').value = ''; toast('Recipient added'); renderEmails()
 }
@@ -336,11 +354,11 @@ window.delEmail = async (id) => { if (!confirm('Remove this recipient?')) return
 async function runReportNow() {
   const btn = $('#runNowBtn'); if (btn) { btn.disabled = true; btn.textContent = '… running' }
   try {
-    const r = await post('/report-emails/run-now', {})
+    const r = await post('/report-emails/run-now', { market: state.emailMarket || 'hyd' })
     if (r && r.ok) {
       if (!r.smtp) toast(`Report #${r.id} saved (${r.stats.messages} msgs). SMTP not configured — not emailed.`, 'alert')
       else if (r.emailError) toast(`Report #${r.id} saved, but email failed: ${esc(r.emailError)}`, 'err')
-      else toast(`Report #${r.id} saved & emailed to ${r.emailed}/${r.recipients} recipient(s).`)
+      else toast(`${MARKET_LABEL[r.market] || ''} report #${r.id} saved & emailed to ${r.emailed}/${r.recipients} recipient(s).`)
     } else toast((r && r.error) || 'Run failed', 'err')
   } catch { toast('Run failed', 'err') }
   finally { if (btn) { btn.disabled = false; btn.innerHTML = ic('play') + 'Generate &amp; send now' }; renderEmails() }
@@ -349,7 +367,7 @@ async function sendTestReport() {
   const to = $('#testEmail').value.trim()
   const btn = $('#sendTestBtn'); if (btn) { btn.disabled = true; btn.textContent = '… sending' }
   try {
-    const r = await post('/report-emails/send-test', to ? { to } : {})
+    const r = await post('/report-emails/send-test', to ? { to } : { market: state.emailMarket || 'hyd' })
     if (r && r.ok) toast(`Sample report emailed to ${esc((r.to || []).join(', '))}`)
     else toast((r && r.error) || 'Send failed', 'err')
   } catch { toast('Send failed', 'err') }
@@ -369,8 +387,11 @@ function readSelectCustom(selId, customId) {
   return Math.min(3650, Math.max(1, Math.floor(n || 1)))
 }
 async function renderScheduler() {
-  const r = await api('/schedule'); if (!r || !r.ok) return
-  const c = r.config, s = r.status
+  bindMarketSwitch('#schedMarket', 'schedMarket', renderScheduler)
+  const market = state.schedMarket || 'hyd'
+  const r = await api('/schedule?market=' + market); if (!r || !r.ok) return
+  const c = r.config
+  $('#schedTitle').textContent = MARKET_LABEL[market] + ' report schedule'
   $('#schedEnabled').checked = !!c.enabled
   $('#schedTimes').value = (c.times || []).join(', ')
   setSelectCustom('#schedFreq', '#schedFreqCustomWrap', '#schedFreqCustom', c.intervalDays)
@@ -378,12 +399,10 @@ async function renderScheduler() {
   $('#schedTz').value = c.tz || 'Asia/Kolkata'
   $('#schedFreq').onchange = () => { $('#schedFreqCustomWrap').style.display = $('#schedFreq').value === 'custom' ? '' : 'none' }
   $('#schedWindow').onchange = () => { $('#schedWindowCustomWrap').style.display = $('#schedWindow').value === 'custom' ? '' : 'none' }
-  const freqLabel = { 1: 'every day', 3: 'every 3 days', 7: 'weekly', 30: 'monthly', 365: 'yearly' }[c.intervalDays] || `every ${c.intervalDays} days`
-  $('#schedNextCard').innerHTML = `<h3 style="margin:0">Next run</h3>
-    <div style="font-size:13px;color:var(--ink-soft);margin-top:6px">
-      ${s.enabled ? `<b>${esc(s.nextRunLabel || '—')}</b> (${esc(s.tz)}). Runs <b>${esc(freqLabel)}</b> at <b>${esc((c.times || []).join(', '))}</b>. Each report covers the last <b>${c.windowDays}</b> day(s)` : 'Scheduler is <b>disabled</b>.'}
-      <span style="margin-left:10px">${s.smtpConfigured ? '<span class="pill" style="font-size:11px"><span class="dot ok"></span>SMTP ready</span>' : '<span class="pill" style="font-size:11px"><span class="dot bad"></span>SMTP off</span>'}</span>
-    </div>`
+  // next run for both reports, so neither is forgotten while editing the other
+  const all = r.all || {}, smtp = (all.hyd || r.status || {}).smtpConfigured
+  $('#schedNextCard').innerHTML = `<h3 style="margin:0">Next runs <span style="margin-left:10px">${smtp ? '<span class="pill" style="font-size:11px"><span class="dot ok"></span>SMTP ready</span>' : '<span class="pill" style="font-size:11px"><span class="dot bad"></span>SMTP off</span>'}</span></h3>
+    ${Object.keys(MARKET_LABEL).map((m) => { const s = all[m] || {}; return `<div style="font-size:13px;color:var(--ink-soft);margin-top:8px"><b style="color:var(--ink)">${esc(MARKET_LABEL[m])}</b>: ${s.enabled ? `<b>${esc(s.nextRunLabel || '—')}</b> (${esc(s.tz)}). Runs <b>${esc(FREQ_LABEL(s.intervalDays))}</b> at <b>${esc(s.timesLabel || '')}</b>, covering the last <b>${s.windowDays}</b> day(s)` : 'off'}</div>` }).join('')}`
   $('#saveSchedBtn').onclick = saveSchedule
 }
 async function saveSchedule() {
@@ -399,8 +418,9 @@ async function saveSchedule() {
   }
   const btn = $('#saveSchedBtn'); btn.disabled = true; btn.textContent = 'Saving…'
   try {
-    const r = await post('/schedule', payload)
-    if (r && r.ok) { toast('Schedule saved · next: ' + (r.status.nextRunLabel || '—')); renderScheduler() }
+    const market = state.schedMarket || 'hyd'
+    const r = await post('/schedule?market=' + market, payload)
+    if (r && r.ok) { toast(MARKET_LABEL[market] + ' schedule saved · next: ' + (r.status.nextRunLabel || '—')); renderScheduler() }
     else toast((r && r.error) || 'Save failed', 'err')
   } catch { toast('Save failed', 'err') }
   finally { btn.disabled = false; btn.textContent = 'Save schedule' }

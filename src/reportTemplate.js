@@ -624,7 +624,7 @@ function buildBody(d) {
 
   // ---- Regions at a glance ----
   const regions = d.regions || []
-  if (regions.length) {
+  if (regions.length > 1) {
     const total = regions.reduce((n, r) => n + (r.customers || 0), 0) || 1
     const cards = regions.map((r) => {
       const cust = r.customers || 0

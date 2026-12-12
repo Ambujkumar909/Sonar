@@ -10,6 +10,7 @@ const { renderReport } = require('./reportTemplate')
 const { regionView } = require('./regions')
 const orders = require('./orders')
 const requests = require('./requests')
+const { MARKETS, marketCond } = require('./regions')
 
 const IN = (opts) => (ms) => (ms ? new Date(Number(ms)).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', ...opts }) : '—')
 const fmtDateTime = IN({ day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -17,22 +18,24 @@ const fmtDayRaw = IN({ day: '2-digit', month: 'short', year: 'numeric' })
 const fmtDay = (ms) => fmtDayRaw(ms).replace(/ /g, '-')
 const norm = (s) => String(s || '').trim().toLowerCase()
 
-async function generateReport({ ids, days = null, ai = false, generatedAt = Date.now() } = {}) {
+async function generateReport({ ids, days = null, ai = false, generatedAt = Date.now(), market } = {}) {
   const scoped = Array.isArray(ids)
   const genOn = fmtDateTime(generatedAt)
   const daysLabel = days ? `${days}-Day Snapshot` : 'Full History'
   const msgWindow = days ? `${days}d` : 'all'
-  const title = `Customer Chat Review (${daysLabel})`
+  const marketLabel = MARKETS[market] || ''
+  const title = `Customer Chat Review${marketLabel ? ': ' + marketLabel : ''} (${daysLabel})`
   const footerBase = (win) => `Generated from Sonar-captured WhatsApp chats (${win}). Escalations grouped in 4 categories; Opportunities in 5 (Bulk/Project · Deal-at-close · New-collection · Onboarding · Convert & save). Opportunity signals are inferential — an enquiry is not a booked order; validate & value against SAP/ERP. Quotes verbatim (Hindi translated). Counts are customers affected (each WhatsApp group is one customer). Unique customers handled = WhatsApp groups where the customer posted at least once in this window; each group counts once, however many messages it sent. Confidential — internal management use only.`
 
   if (scoped && ids.length === 0) {
-    return { html: renderReport({ title, subtitle: 'Sonar WhatsApp capture', tagLine: 'No sessions granted', kpis: [], groups: [], ai: false, footerNote: footerBase('—') }), stats: { messages: 0, chats: 0 } }
+    return { html: renderReport({ title, subtitle: 'Sonar WhatsApp capture', tagLine: 'No sessions granted', kpis: [], groups: [], ai: false, footerNote: footerBase('—') }), stats: { messages: 0, chats: 0 }, summary: { title, windowShort: daysLabel, marketLabel, verdict: '', kpis: [] } }
   }
 
   const q = (sql, params) => store.pool.query(sql, params)
   const conds = [], p = []
   if (scoped) { p.push(ids); conds.push(`session_id = ANY($${p.length})`) }
   if (days) { p.push(generatedAt - days * 86400000); conds.push(`ts >= $${p.length}`) }
+  const mc = marketCond(market, p); if (mc) conds.push(mc)
   const filt = conds.length ? ' WHERE ' + conds.join(' AND ') : ''
 
   const t = (await q(`SELECT COUNT(*)::int n, COUNT(DISTINCT (session_id, chat_jid))::int chats, MIN(ts) mn, MAX(ts) mx FROM messages${filt}`, p)).rows[0] || {}
@@ -44,6 +47,7 @@ async function generateReport({ ids, days = null, ai = false, generatedAt = Date
       html: renderReport({ title, subtitle: `Source: Sonar WhatsApp capture · generated ${genOn}`, tagLine: `Window: ${daysLabel} · no messages captured yet`,
         kpis: [{ value: '0', label: 'Unique customers handled' }, { value: '0', label: 'Messages' }, { value: '0', label: 'Orders processed', cls: 'green' }], groups: [], ai: false, footerNote: footerBase(daysLabel) }),
       stats: { messages: 0, chats: 0 },
+      summary: { title, windowShort: daysLabel, marketLabel, verdict: '', kpis: [] },
     }
   }
 
@@ -54,9 +58,9 @@ async function generateReport({ ids, days = null, ai = false, generatedAt = Date
   const customers = groupActivity.filter((g) => g.customer).length
 
   // Processed orders: order numbers posted in chat (see src/orders.js), not AI.
-  const ov = orders.orderView(await orders.processedOrders({ ids, days, generatedAt }))
+  const ov = orders.orderView(await orders.processedOrders({ ids, days, generatedAt, market }))
   // Open requests (src/requests.js): own 4-day / 15-day windows, whatever this report's window.
-  const rq = await requests.openRequests({ ids, generatedAt })
+  const rq = await requests.openRequests({ ids, generatedAt, market })
 
   const baseKpis = [
     { value: customers.toLocaleString('en-IN'), label: 'Unique customers handled' },
@@ -67,7 +71,7 @@ async function generateReport({ ids, days = null, ai = false, generatedAt = Date
 
   let aidata = null
   if (ai) {
-    const r = await aiReport.analyze({ ids, days, generatedAt, groupActivity: groupActivity.map((g) => ({ name: g.name, msgs: g.msgs })) })
+    const r = await aiReport.analyze({ ids, days, generatedAt, market, groupActivity: groupActivity.map((g) => ({ name: g.name, msgs: g.msgs })) })
     aidata = r.data
   }
   const aiOk = !!aidata
@@ -111,7 +115,7 @@ async function generateReport({ ids, days = null, ai = false, generatedAt = Date
   }
 
   const summary = {
-    title, windowShort,
+    title, windowShort, marketLabel,
     verdict: aiOk ? (aidata.banner || []).map((b) => b.text).join(' ').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1') : '',
     kpis: data.kpis,
   }

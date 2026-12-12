@@ -16,6 +16,7 @@
 //      if the request it closed was from the last 4 days, else "older"
 // =============================================================
 const store = require('./store')
+const { marketCond } = require('./regions')
 
 const REQUEST_DAYS = 4
 const LOOKBACK_DAYS = 15
@@ -87,10 +88,11 @@ function requestView(rows, now = Date.now()) {
 }
 
 // Group chats of the last LOOKBACK_DAYS, whatever window the rest of the report uses.
-async function openRequests({ ids, generatedAt = Date.now() } = {}) {
+async function openRequests({ ids, generatedAt = Date.now(), market } = {}) {
   if (Array.isArray(ids) && ids.length === 0) return requestView([], generatedAt)
   const p = [generatedAt - LOOKBACK_DAYS * DAY, generatedAt], conds = ['is_group = 1', 'ts >= $1', 'ts <= $2']
   if (Array.isArray(ids)) { p.push(ids); conds.push(`session_id = ANY($${p.length})`) }
+  const mc = marketCond(market, p); if (mc) conds.push(mc)
   const rows = (await store.pool.query(`SELECT text, ts, chat_name, chat_jid, from_me, is_group FROM messages WHERE ${conds.join(' AND ')}`, p)).rows
   return requestView(rows, generatedAt)
 }

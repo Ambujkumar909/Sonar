@@ -66,4 +66,31 @@ function regionView({ groups = [], escalations = [], opportunities = [], lost = 
 // One paragraph the AI reads so its analysis can speak in regions.
 const PROMPT_NOTE = `REGIONS: every group belongs to one sales region, taken from the group-name prefix: "AP1" = Krishna (Andhra Pradesh part 1), "AP2" = Vizag (Andhra Pradesh part 2), any other "AP" group = Other Andhra (Andhra Pradesh, not Krishna or Vizag), "RY" = Rayalaseema, "TG" = Telangana; every other group is Hyderabad. Always write the region names exactly as: Hyderabad, Telangana, AP1 · Krishna, AP2 · Vizag, AP · Other Andhra, Rayalaseema. The region of each group is given in the GROUP ACTIVITY table and in each transcript heading. Use these region names when a problem or opportunity is concentrated in one region.`
 
-module.exports = { REGIONS, regionOf, regionLabel, regionOrder, regionColor, regionView, PROMPT_NOTE }
+// Two markets, each with its own report, schedule and email list.
+//   hyd   = Hyderabad groups (no region prefix)
+//   other = every other region (TG, AP1, AP2, AP, RY)
+// Groups only: a market report never includes one-to-one chats.
+const MARKETS = { hyd: 'Hyderabad', other: 'AP & Telangana' }
+const marketKey = (v) => (Object.prototype.hasOwnProperty.call(MARKETS, v) ? v : null)
+// Postgres twin of regionOf for "not Hyderabad" (Postgres writes \b as \y). The self-check keeps them in step.
+const NON_HYD_SQL = String.raw`^\s*(\(old\)\s*)?(AP\s*-?\s*[12]([^0-9]|$)|AP\y|RY\y|TG\y)`
+const NON_HYD_RX = new RegExp(NON_HYD_SQL.replace(/\\y/g, '\\b'), 'i')
+// SQL condition (and its parameter, pushed onto p) keeping one market's group messages; null = no filter.
+function marketCond(market, p) {
+  if (!marketKey(market)) return null
+  p.push(NON_HYD_SQL)
+  return `is_group = 1 AND COALESCE(NULLIF(chat_name, ''), chat_jid) ${market === 'hyd' ? '!~*' : '~*'} $${p.length}`
+}
+
+module.exports = { REGIONS, regionOf, regionLabel, regionOrder, regionColor, regionView, PROMPT_NOTE, MARKETS, marketKey, marketCond, NON_HYD_SQL }
+
+// Self-check: node src/regions.js
+if (require.main === module) {
+  const assert = require('assert')
+  const names = ['AP1 Darpan', 'AP 1 Kejals', 'ap-2 Sham Emp', 'AP2Vizag', 'AP12 Odd', 'AP Laxmi', 'APEX Decor', 'RY Ganpati', 'Ryan Home', 'TG Kapaas', 'TGX', 'tg. deep', '(old) AP1 Colors', '  TG Ashoka', 'Caliber Group', 'Decor India, Noida', '120363012345@g.us', 'AP_x']
+  for (const n of names) assert.strictEqual(NON_HYD_RX.test(n), regionOf(n) !== 'hyd', n)
+  const p = []
+  assert.strictEqual(marketCond('hyd', p), "is_group = 1 AND COALESCE(NULLIF(chat_name, ''), chat_jid) !~* $1")
+  assert.strictEqual(marketCond('x', p), null)
+  console.log('regions self-check ok')
+}

@@ -113,6 +113,11 @@
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
           <h2 style="margin:0">WhatsApp Activity Report</h2>
           <div style="margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <select class="in" id="reportMarket" aria-label="Market">
+              <option value="">All markets</option>
+              <option value="hyd">Hyderabad</option>
+              <option value="other">AP &amp; Telangana</option>
+            </select>
             <select class="in" id="reportDays">
               <option value="2">Last 2 days</option>
               <option value="3">Last 3 days</option>
@@ -140,6 +145,10 @@
 
     <!-- EMAIL RECIPIENTS -->
     <section id="view-emails" class="view hide">
+      <div style="max-width:440px;margin-bottom:18px"><div class="segmented" id="emailMarket" role="group" aria-label="Which report">
+        <button type="button" class="seg active" data-m="hyd" aria-pressed="true">Hyderabad report</button>
+        <button type="button" class="seg" data-m="other" aria-pressed="false">AP &amp; Telangana report</button>
+      </div></div>
       <div class="card" id="scheduleCard" style="margin-bottom:18px"></div>
       <div class="card" style="margin-bottom:18px">
         <h2>Add report recipient</h2>
@@ -148,16 +157,20 @@
           <div class="field" style="flex:1"><label>Label (optional)</label><input class="in" id="emailLabel" placeholder="e.g. Sales Head" /></div>
           <button class="btn primary" id="addEmailBtn"><svg class="i" aria-hidden="true"><use href="#i-plus"></use></svg>Add</button>
         </div>
-        <p style="margin-top:10px;font-size:13.5px;color:var(--ink-soft)">The daily report is emailed to every <b>enabled</b> recipient. Toggle a recipient off to temporarily stop sending to them without removing them.</p>
+        <p style="margin-top:10px;font-size:13.5px;color:var(--ink-soft)">This report is emailed to every <b>enabled</b> recipient on its list. Hyderabad and AP &amp; Telangana each have their own list. Toggle a recipient off to temporarily stop sending to them without removing them.</p>
       </div>
       <div class="card tablewrap"><table id="emailTable"></table></div>
     </section>
 
     <!-- SCHEDULER -->
     <section id="view-scheduler" class="view hide">
+      <div style="max-width:440px;margin-bottom:18px"><div class="segmented" id="schedMarket" role="group" aria-label="Which report">
+        <button type="button" class="seg active" data-m="hyd" aria-pressed="true">Hyderabad report</button>
+        <button type="button" class="seg" data-m="other" aria-pressed="false">AP &amp; Telangana report</button>
+      </div></div>
       <div class="card" id="schedNextCard" style="margin-bottom:18px"></div>
       <div class="card">
-        <h2>Report schedule</h2>
+        <h2 id="schedTitle">Report schedule</h2>
         <p style="font-size:13.5px;color:var(--ink-soft);margin:6px 0 16px">Configure when the report runs and how much it covers. Changes apply immediately.</p>
         <div class="inline-form" style="align-items:flex-end;flex-wrap:wrap;gap:16px">
           <label style="display:flex;align-items:center;gap:8px;font-size:14px"><input type="checkbox" id="schedEnabled" /> <b>Enabled</b></label>

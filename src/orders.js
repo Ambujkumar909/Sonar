@@ -10,6 +10,7 @@
 //    - other document numbers (e.g. invoice "FC/SI26-27/22400") never match
 // =============================================================
 const store = require('./store')
+const { marketCond } = require('./regions')
 
 const ORDER_RX = /(?<![A-Za-z])([A-Za-z]{1,5})\s*\/\s*DSO\s*\/\s*(\d{2})\s*-\s*(\d{2})\s*\/\s*(\d{1,8})(?!\d)/gi
 
@@ -37,10 +38,11 @@ function dedupeOrders(rows) {
 
 // Orders first posted inside the window. Older history is read too, so an order posted
 // before the window and repeated inside it is not counted as new.
-async function processedOrders({ ids, days = null, generatedAt = Date.now() } = {}) {
+async function processedOrders({ ids, days = null, generatedAt = Date.now(), market } = {}) {
   if (Array.isArray(ids) && ids.length === 0) return []
   const p = [], conds = [`text ~* 'DSO'`]
   if (Array.isArray(ids)) { p.push(ids); conds.push(`session_id = ANY($${p.length})`) }
+  const mc = marketCond(market, p); if (mc) conds.push(mc)
   const rows = (await store.pool.query(`SELECT text, ts, chat_name, chat_jid, sender_name, from_me FROM messages WHERE ${conds.join(' AND ')}`, p)).rows
   const since = days ? generatedAt - days * 86400000 : -Infinity
   return dedupeOrders(rows).filter((o) => o.ts >= since && o.ts <= generatedAt)

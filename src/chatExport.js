@@ -5,19 +5,20 @@
 //  NO session/mobile name.
 // =============================================================
 const store = require('./store')
-const { regionOf, regionLabel } = require('./regions')
+const { regionOf, regionLabel, marketCond } = require('./regions')
 
 const IST = (ms) => new Date(Number(ms)).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })
 const who = (m) => (m.from_me ? "ME (team)" : (m.sender_name || 'dealer'))
 const fmt = (m) => `[${IST(m.ts)}] ${who(m)}: ${m.has_media && !m.text ? '[media]' : String(m.text || '').replace(/\r?\n/g, ' ')}`
 
 // ids: undefined = all; [] = none; [..] scoped. days: null = all. cap: max chars (0 = no cap).
-async function buildTranscript({ ids, days = null, cap = 0, generatedAt = Date.now() } = {}) {
+async function buildTranscript({ ids, days = null, cap = 0, generatedAt = Date.now(), market } = {}) {
   const scoped = Array.isArray(ids)
   if (scoped && ids.length === 0) return { text: '', chats: 0, messages: 0, truncated: false }
   const conds = [], p = []
   if (scoped) { p.push(ids); conds.push(`session_id = ANY($${p.length})`) }
   if (days) { p.push(generatedAt - days * 86400000); conds.push(`ts >= $${p.length}`) }
+  const mc = marketCond(market, p); if (mc) conds.push(mc)
   const where = conds.length ? ' WHERE ' + conds.join(' AND ') : ''
   const rows = (await store.pool.query(
     `SELECT chat_jid, chat_name, is_group, sender_name, from_me, ts, text, has_media

@@ -21,6 +21,7 @@ const license = require('./license')
 const report = require('./report')
 const chatExport = require('./chatExport')
 const scheduler = require('./scheduler')
+const { MARKETS, marketKey } = require('./regions')
 const mailer = require('./mailer')
 const SessionManager = require('./sessionManager')
 
@@ -246,11 +247,15 @@ app.delete('/api/keywords/:id', auth.requireWrite, wrap(async (req, res) => { aw
 // ---- report ----------------------------------------------------------------
 // Renders the WhatsApp activity report (scoped to the caller's sessions).
 // ?download=1 forces a file download; otherwise it's served inline for viewing.
+// ?market=hyd|other narrows a report to one market; anything else = every market.
+const reportMarket = (v) => marketKey(String(v || ''))
+// email lists and schedules always belong to one market (default Hyderabad)
+const listMarket = (v) => marketKey(String(v || '')) || 'hyd'
 const reportDays = (v) => { if (v == null || v === 'all') return null; const n = Math.floor(Number(v)); return Number.isFinite(n) && n >= 1 && n <= 90 ? n : null }
 app.get('/api/report', wrap(async (req, res) => {
   const ids = await idsFor(req)
   const ai = !!req.query.ai && auth.isAdminish(req.user.role) // AI pass is admin-only (it costs per run)
-  const { html } = await report.generateReport({ ids, days: reportDays(req.query.days), ai })
+  const { html } = await report.generateReport({ ids, days: reportDays(req.query.days), ai, market: reportMarket(req.query.market) })
   if (ai) auth.audit(req, 'report.ai')
   if (req.query.download) {
     const fn = `whatsapp-report-${new Date().toISOString().slice(0, 10)}.html`
@@ -263,7 +268,7 @@ app.get('/api/report', wrap(async (req, res) => {
 // ---- raw chat data export (for offline analysis in Claude Code — no API) ----
 app.get('/api/report/chats', wrap(async (req, res) => {
   const ids = await idsFor(req)
-  const { text } = await chatExport.buildTranscript({ ids, days: reportDays(req.query.days) })
+  const { text } = await chatExport.buildTranscript({ ids, days: reportDays(req.query.days), market: reportMarket(req.query.market) })
   const body = text || 'No messages in the selected window.'
   if (req.query.download) {
     res.setHeader('Content-Disposition', `attachment; filename="whatsapp-chats-${new Date().toISOString().slice(0, 10)}.txt"`)
@@ -276,16 +281,16 @@ app.get('/api/report/chats', wrap(async (req, res) => {
 // Generate an AI report and STORE it. Admin-only (it spends API tokens).
 app.post('/api/reports', auth.requireUserAdmin, wrap(async (req, res) => {
   const ids = await idsFor(req)
-  const days = reportDays(req.query.days)
+  const days = reportDays(req.query.days), market = reportMarket(req.query.market)
   let html, stats
   try {
-    ({ html, stats } = await report.generateReport({ ids, days, ai: true }))
+    ({ html, stats } = await report.generateReport({ ids, days, ai: true, market }))
   } catch (e) {
     console.error('[report] AI report failed:', e?.message || e) // details stay in the server log
     return bad(res, 'Could not generate the report right now. Please try again in a few minutes.', 502)
   }
-  const id = await store.saveReport({ created_by: req.user.username, window_days: days || 0, msg_count: stats.messages, chat_count: stats.chats, html })
-  auth.audit(req, 'report.ai.generate', String(id))
+  const id = await store.saveReport({ created_by: req.user.username, window_days: days || 0, msg_count: stats.messages, chat_count: stats.chats, html, market })
+  auth.audit(req, 'report.ai.generate', `${id}${market ? ' ' + market : ''}`)
   ok(res, { id })
 }))
 app.get('/api/reports', auth.requireUserAdmin, wrap(async (req, res) => ok(res, { reports: await store.listReports() })))
@@ -303,13 +308,14 @@ app.delete('/api/reports/:id', auth.requireUserAdmin, wrap(async (req, res) => {
 // ---- report email recipients + scheduler (admin-only) ----------------------
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 app.get('/api/report-emails', auth.requireUserAdmin, wrap(async (req, res) =>
-  ok(res, { emails: await store.listReportEmails(), schedule: scheduler.status() })))
+  ok(res, { market: listMarket(req.query.market), markets: MARKETS, emails: await store.listReportEmails(listMarket(req.query.market)), schedule: scheduler.status(req.query.market) })))
 app.post('/api/report-emails', auth.requireUserAdmin, wrap(async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase()
   const label = String(req.body.label || '').trim().slice(0, 120)
   if (!EMAIL_RE.test(email)) return bad(res, 'Enter a valid email address')
-  const id = await store.addReportEmail(email, label, req.user.username)
-  auth.audit(req, 'report_email.add', email)
+  const market = listMarket(req.body.market)
+  const id = await store.addReportEmail(email, label, req.user.username, market)
+  auth.audit(req, 'report_email.add', `${email} (${market})`)
   ok(res, { id })
 }))
 app.post('/api/report-emails/:id/toggle', auth.requireUserAdmin, wrap(async (req, res) => {
@@ -322,8 +328,9 @@ app.delete('/api/report-emails/:id', auth.requireUserAdmin, wrap(async (req, res
 }))
 // Run the daily report now (generate + save + email) — for testing the pipeline.
 app.post('/api/report-emails/run-now', auth.requireUserAdmin, wrap(async (req, res) => {
-  auth.audit(req, 'report.run_now')
-  const r = await scheduler.runDaily({ by: req.user.username + ' (manual)' })
+  const market = listMarket(req.body.market)
+  auth.audit(req, 'report.run_now', market)
+  const r = await scheduler.runDaily({ market, by: req.user.username + ' (manual)' })
   ok(res, r)
 }))
 // Send a fully-populated SAMPLE report — to test email delivery + formatting.
@@ -333,7 +340,7 @@ app.post('/api/report-emails/send-test', auth.requireUserAdmin, wrap(async (req,
   const one = String(req.body.to || '').trim().toLowerCase()
   let to
   if (one) { if (!EMAIL_RE.test(one)) return bad(res, 'Enter a valid test email'); to = [one] }
-  else { to = (await store.listEnabledReportEmails()).map((r) => r.email); if (!to.length) return bad(res, 'No enabled recipients — add one, or type a test address') }
+  else { to = (await store.listEnabledReportEmails(listMarket(req.body.market))).map((r) => r.email); if (!to.length) return bad(res, 'No enabled recipients — add one, or type a test address') }
   const sample = require('./sampleReport').build()
   auth.audit(req, 'report.send_test', to.join(','))
   try {
@@ -353,8 +360,9 @@ app.get('/api/report-emails/smtp-check', auth.requireUserAdmin, wrap(async (req,
 }))
 
 // ---- report SCHEDULE (DB-configurable; admin/super) ------------------------
+const bothSchedules = () => Object.fromEntries(Object.keys(MARKETS).map((m) => [m, scheduler.status(m)]))
 app.get('/api/schedule', auth.requireUserAdmin, wrap(async (req, res) =>
-  ok(res, { config: scheduler.getConfig(), status: scheduler.status() })))
+  ok(res, { market: listMarket(req.query.market), config: scheduler.getConfig(req.query.market), status: scheduler.status(req.query.market), all: bothSchedules() })))
 app.post('/api/schedule', auth.requireUserAdmin, wrap(async (req, res) => {
   const b = req.body || {}
   const patch = {}
@@ -367,9 +375,10 @@ app.post('/api/schedule', auth.requireUserAdmin, wrap(async (req, res) => {
     catch { return bad(res, 'Invalid timezone') }
   }
   if (Array.isArray(patch.times) && patch.times.length === 0) return bad(res, 'Add at least one run time (HH:MM)')
-  const cfg2 = await scheduler.save(patch, req.user.username)
-  auth.audit(req, 'schedule.update', '', JSON.stringify(scheduler.getConfig()))
-  ok(res, { config: scheduler.getConfig(), status: scheduler.status() })
+  const market = listMarket(req.query.market)
+  await scheduler.save(market, patch, req.user.username)
+  auth.audit(req, 'schedule.update', market, JSON.stringify(scheduler.getConfig(market)))
+  ok(res, { market, config: scheduler.getConfig(market), status: scheduler.status(market), all: bothSchedules() })
 }))
 
 // ---- analytics & events ----------------------------------------------------
