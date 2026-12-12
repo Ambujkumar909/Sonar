@@ -338,7 +338,7 @@ class SessionManager {
     const s = this.sessions.get(id)
     if (!s || s.terminated) return
     const decision = classify(code)
-    const qrExpired = s.status === 'qr' && decision.action === 'reconnect'
+    const qrExpired = s.status === 'qr' && code === 408 // 515 right after a scan is the normal pairing restart
     this.log(id, qrExpired ? 'info' : decision.action === 'reconnect' ? 'warn' : 'error', String(decision.code),
       qrExpired ? 'QR expired without a scan — a new one comes with the next retry (or press Restart)' : decision.reason)
     s.lastClose = decision
@@ -663,13 +663,15 @@ class SessionManager {
 
   // ---- capture-down alerts ---------------------------------------------
   // A session is "down" from the moment it leaves "open" until it is open again.
-  // A user stop or an inactive license is deliberate, not an outage.
+  // A user stop or an inactive license is deliberate, not an outage: it never starts an
+  // alert. But once a "down" email has gone out, keep it in mind through the stop, so
+  // people still get the "back" email when it connects (no reminders while stopped).
   trackDowntime(s, status, now = Date.now()) {
     if (status === 'open') {
       if (s.downAlertedAt && s.downSince) this.sendCaptureAlert(s, 'up', now, s.downSince)
       s.downSince = null; s.downAlertedAt = null
     } else if (status === 'stopped' || status === 'held') {
-      s.downSince = null; s.downAlertedAt = null
+      if (!s.downAlertedAt) s.downSince = null
     } else if (!s.downSince) {
       s.downSince = now
     }
